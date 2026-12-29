@@ -3077,8 +3077,8 @@
       },
       "icon": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/plugins/unity-editor/icon.svg",
       "archive": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/dist/unity-editor-0.1.0.tar.gz",
-      "sha256": "404761e6160b0dda872baa0eed561adb840dd709e1099becdbe84179ca6e3416",
-      "bytes": 6990
+      "sha256": "23b23c278ad8e67a79c335ccdd6c626e1f0b110ad7c4dd4e3ef287440cc8847a",
+      "bytes": 7119
     },
     {
       "name": "web-fetch",

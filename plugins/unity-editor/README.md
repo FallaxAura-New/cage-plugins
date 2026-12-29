@@ -24,13 +24,18 @@
    ```
 
 4. 打开 **Window → MCP for Unity → Toggle MCP Window**，在 **Connect → Server** 将 **Transport** 设为 **Stdio**，点 **Start Session**。按钮变成 **End Session** 后保持项目打开。无需启动 HTTP 服务或配置其他客户端。
-5. 在 Cage 的「插件 → 插件市场」安装并启用 **Unity Editor**，打开「插件设置 → 允许 Claude 使用这台电脑」。建议保留逐次确认。如果手动安装，将整个 `unity-editor` 目录放到配置目录的 `plugins` 下，再点「重新加载插件」。Windows 默认路径应为 `%USERPROFILE%\.claude-cage\plugins\unity-editor\plugin.json`。
+5. 在 Cage 的「插件 → 插件市场」安装并启用 **Unity Editor**，打开「插件设置 → 允许 Claude 使用这台电脑」。建议在 Unity Editor 插件详情的「授权与权限」中选择「每次询问」。「始终允许」会授权该插件的所有工具。如果手动安装，将整个 `unity-editor` 目录放到配置目录的 `plugins` 下，再点「重新加载插件」。Windows 默认路径应为 `%USERPROFILE%\.claude-cage\plugins\unity-editor\plugin.json`。
 
 macOS 和 Linux 也使用本机 Git、uv 和同一套插件。准备好这两个命令后从第 2 步开始。
 
 ## 验证与排错
 
-先让 Claude 执行「只调用 `manage_scene`，参数为 `{"action":"get_active"}`，告诉我当前场景的名称和路径」。在 Windows 确认框里核对工具和参数后点「允许」，核对返回的 `success`、`data.name` 和 `data.path`。点「拒绝」则不会发出这次场景请求。
+只打开一个项目时，让 Claude 执行「只调用 `manage_scene`，参数为 `{"action":"get_active"}`，告诉我当前场景的名称和路径」。核对确认框中的插件名 `unity-editor`、工具名和参数。
+
+- 在 Cage 确认框中点「允许一次」或「拒绝」。
+- 如果出现 Windows 系统确认框，选「是」仅允许本次，选「否」拒绝。
+
+拒绝后不会向编辑器发送这次场景请求。允许后，确认 `success` 为 `true`，并核对 `data.name` 和 `data.path` 是否与当前场景一致。
 
 - **同时打开多个项目**时，先在目标项目查看 **Unity Socket Port**，让 Claude 调用 `set_active_instance`，例如 `{"instance":"6401"}`，用实际端口替换示例。确认 `success` 为 `true` 且返回的项目名正确后再读场景。选错端口时，服务可能仍指向上一个项目。选择失败或项目名不符时，请暂停读写，重新选择并核对。切换 Cage 的工作目录不会切换 Unity 项目，重新加载插件后请重新选择。
 - **能看到工具，但出现 `No Unity Editor instances found` 或 `success: false`** 时，先核对版本、Stdio 会话和目标项目。等待 Unity 编译完成，在插件页点「重新加载插件」。编辑器未开也可能列出工具。修改 Unity 的 **Tools** 开关后也要重新加载。
