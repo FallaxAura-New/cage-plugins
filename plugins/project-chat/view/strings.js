@@ -10,6 +10,8 @@ export const strings = {
     failed: "发送失败。请检查网络和 Claude 终端中的提示。", offline: "无法连接，请确认工作台已解锁且环境就绪后刷新。",
     cli: "未找到可用的命令行程序。请安装终端命令后重新加载插件。", storage: "无法读写本机对话记录。",
     profile: "请在本机默认环境中使用项目对话。", stale: "项目、账号或会话已变化，请刷新后核对。",
+    unsent: "消息未发送。请刷新后核对项目和账号。", deliveryUnknown: "无法确认消息是否已发送。请刷新查看对话，避免重复发送。",
+    notApplied: "本次操作未执行。请刷新后核对。", actionUnknown: "无法确认操作结果。请刷新查看对话。",
     unavailable: "请先用「打开项目」打开本机共享文件夹，再刷新。"
   },
   en: {
@@ -23,6 +25,8 @@ export const strings = {
     failed: "Send failed. Check the network and the Claude terminal.", offline: "Unlock the workbench and wait for the environment to be ready, then refresh.",
     cli: "Command unavailable. Install the terminal command and reload the plugin.", storage: "Cannot read or write local chat history.",
     profile: "Use Project Chat in the default local environment.", stale: "The project, account or chat changed. Refresh and check before sending.",
+    unsent: "Message not sent. Refresh and check the project and account.", deliveryUnknown: "Delivery is uncertain. Refresh and check the chat before sending again.",
+    notApplied: "No action was taken. Refresh and check the chat.", actionUnknown: "The result is unknown. Refresh and check the chat.",
     unavailable: "Use Open Project to open a shared local folder, then refresh."
   },
   "zh-TW": {
@@ -36,6 +40,8 @@ export const strings = {
     failed: "傳送失敗。請檢查網路與 Claude 終端機中的提示。", offline: "請確認工作台已解鎖且環境就緒，再重新整理。",
     cli: "找不到可用的命令列程式。請安裝終端機指令後重新載入外掛程式。", storage: "無法讀寫本機對話記錄。",
     profile: "請在本機預設環境中使用專案對話。", stale: "專案、帳號或工作階段已變更，請重新整理後確認。",
+    unsent: "訊息未送出。請重新整理後確認專案與帳號。", deliveryUnknown: "無法確認訊息是否已送出。請重新整理並查看對話，避免重複傳送。",
+    notApplied: "未執行這項操作。請重新整理後確認。", actionUnknown: "無法確認操作結果。請重新整理並查看對話。",
     unavailable: "請先用「開啟專案」開啟本機共用資料夾，再重新整理。"
   },
   ru: {
@@ -49,6 +55,8 @@ export const strings = {
     failed: "Не удалось отправить. Проверьте сеть и терминал Claude.", offline: "Разблокируйте рабочее окно, дождитесь готовности среды и обновите страницу.",
     cli: "Установите команду для терминала и перезагрузите плагин.", storage: "Не удалось прочитать или записать локальную историю.",
     profile: "Используйте локальную среду по умолчанию.", stale: "Проект, аккаунт или чат изменился. Обновите страницу и проверьте данные.",
+    unsent: "Сообщение не отправлено. Обновите страницу и проверьте проект и аккаунт.", deliveryUnknown: "Неизвестно, отправлено ли сообщение. Обновите страницу и проверьте чат перед повторной отправкой.",
+    notApplied: "Действие не выполнено. Обновите страницу и проверьте чат.", actionUnknown: "Результат неизвестен. Обновите страницу и проверьте чат.",
     unavailable: "Откройте общую локальную папку через «Открыть проект» и обновите страницу."
   },
   fr: {
@@ -62,6 +70,8 @@ export const strings = {
     failed: "Échec de l’envoi. Vérifiez le réseau et le terminal Claude.", offline: "Déverrouillez l’espace de travail, attendez que l’environnement soit prêt, puis actualisez.",
     cli: "Installez la commande de terminal et rechargez l’extension.", storage: "Impossible de lire ou d’enregistrer l’historique local.",
     profile: "Utilisez l’environnement local par défaut.", stale: "Le projet, le compte ou la discussion a changé. Actualisez et vérifiez avant l’envoi.",
+    unsent: "Message non envoyé. Actualisez et vérifiez le projet et le compte.", deliveryUnknown: "Envoi incertain. Actualisez et consultez la conversation avant de renvoyer le message.",
+    notApplied: "Action non effectuée. Actualisez et vérifiez la conversation.", actionUnknown: "Résultat inconnu. Actualisez et vérifiez la conversation.",
     unavailable: "Ouvrez un dossier local partagé avec « Ouvrir le projet », puis actualisez."
   },
   es: {
@@ -75,6 +85,8 @@ export const strings = {
     failed: "No se pudo enviar. Revisa la red y la terminal de Claude.", offline: "Desbloquea el espacio de trabajo, espera a que el entorno esté listo y actualiza.",
     cli: "Instala el comando de terminal y vuelve a cargar el complemento.", storage: "No se puede leer o guardar el historial local.",
     profile: "Usa el entorno local predeterminado.", stale: "Ha cambiado el proyecto, la cuenta o el chat. Actualiza y comprueba los datos.",
+    unsent: "Mensaje no enviado. Actualiza y comprueba el proyecto y la cuenta.", deliveryUnknown: "No se pudo confirmar el envío. Actualiza y revisa el chat antes de volver a enviar el mensaje.",
+    notApplied: "La acción no se realizó. Actualiza y revisa el chat.", actionUnknown: "Se desconoce el resultado. Actualiza y revisa el chat.",
     unavailable: "Usa «Abrir proyecto» para abrir una carpeta local compartida y actualiza."
   },
   ko: {
@@ -88,6 +100,8 @@ export const strings = {
     failed: "전송하지 못했습니다. 네트워크와 Claude 터미널을 확인하세요.", offline: "작업 공간의 잠금을 해제하고 환경이 준비되면 새로 고치세요.",
     cli: "터미널 명령을 설치하고 플러그인을 다시 불러오세요.", storage: "로컬 대화 기록을 읽거나 저장할 수 없습니다.",
     profile: "기본 로컬 환경에서 사용하세요.", stale: "프로젝트, 계정 또는 대화가 변경되었습니다. 새로 고침한 다음 확인하세요.",
+    unsent: "메시지를 보내지 못했습니다. 새로 고침한 후 프로젝트와 계정을 확인하세요.", deliveryUnknown: "전송 여부를 확인할 수 없습니다. 다시 보내기 전에 새로 고침하고 대화를 확인하세요.",
+    notApplied: "작업이 실행되지 않았습니다. 새로 고침하고 확인하세요.", actionUnknown: "작업 결과를 확인할 수 없습니다. 새로 고침하고 대화를 확인하세요.",
     unavailable: "프로젝트 열기에서 로컬 공유 폴더를 열고 새로 고치세요."
   },
   ar: {
@@ -101,6 +115,8 @@ export const strings = {
     failed: "فشل الإرسال. تحقّق من الشبكة وطرفية Claude.", offline: "افتح قفل مساحة العمل وانتظر حتى تجهز البيئة ثم حدّث الصفحة.",
     cli: "ثبّت أمر الطرفية ثم أعد تحميل الإضافة.", storage: "تعذّرت قراءة السجل المحلي أو حفظه.",
     profile: "استخدم البيئة المحلية الافتراضية.", stale: "تغيّر المشروع أو الحساب أو المحادثة. حدّث الصفحة وراجع التفاصيل.",
+    unsent: "لم تُرسل الرسالة. حدّث الصفحة وتحقّق من المشروع والحساب.", deliveryUnknown: "تعذّر تأكيد الإرسال. حدّث الصفحة وراجع المحادثة قبل إعادة الإرسال.",
+    notApplied: "لم يُنفّذ الإجراء. حدّث الصفحة وراجع المحادثة.", actionUnknown: "نتيجة الإجراء غير معروفة. حدّث الصفحة وراجع المحادثة.",
     unavailable: "افتح مجلدًا محليًا مشتركًا عبر «فتح المشروع»، ثم حدّث الصفحة."
   },
   fa: {
@@ -114,6 +130,8 @@ export const strings = {
     failed: "ارسال انجام نشد. شبکه و پایانهٔ Claude را بررسی کنید.", offline: "قفل فضای کار را باز کنید و پس از آماده شدن محیط، صفحه را بازخوانی کنید.",
     cli: "فرمان پایانه را نصب و افزونه را دوباره بارگیری کنید.", storage: "خواندن یا ذخیرهٔ تاریخچهٔ محلی ممکن نیست.",
     profile: "از محیط محلی پیش‌فرض استفاده کنید.", stale: "پروژه، حساب یا گفت‌وگو تغییر کرده است. صفحه را بازخوانی و بررسی کنید.",
+    unsent: "پیام ارسال نشد. صفحه را بازخوانی و پروژه و حساب را بررسی کنید.", deliveryUnknown: "ارسال پیام تأیید نشد. پیش از ارسال دوباره صفحه را بازخوانی و گفت‌وگو را بررسی کنید.",
+    notApplied: "عملیات انجام نشد. صفحه را بازخوانی و بررسی کنید.", actionUnknown: "نتیجهٔ عملیات مشخص نیست. صفحه را بازخوانی و گفت‌وگو را بررسی کنید.",
     unavailable: "با «باز کردن پروژه» پوشهٔ محلی مشترکی را باز و صفحه را بازخوانی کنید."
   },
   be: {
@@ -127,6 +145,8 @@ export const strings = {
     failed: "Не ўдалося адправіць. Праверце сетку і тэрмінал Claude.", offline: "Разблакуйце працоўную прастору, дачакайцеся гатоўнасці асяроддзя і абнавіце старонку.",
     cli: "Усталюйце каманду для тэрмінала і перазагрузіце плагін.", storage: "Не ўдалося прачытаць або запісаць лакальную гісторыю.",
     profile: "Выкарыстоўвайце стандартнае лакальнае асяроддзе.", stale: "Праект, уліковы запіс або чат змяніўся. Абнавіце старонку і праверце даныя.",
+    unsent: "Паведамленне не адпраўлена. Абнавіце старонку і праверце праект і ўліковы запіс.", deliveryUnknown: "Невядома, ці адпраўлена паведамленне. Абнавіце старонку і праверце чат перад паўторнай адпраўкай.",
+    notApplied: "Дзеянне не выканана. Абнавіце старонку і праверце чат.", actionUnknown: "Вынік невядомы. Абнавіце старонку і праверце чат.",
     unavailable: "Адкрыйце агульную лакальную папку праз «Адкрыць праект» і абнавіце старонку."
   },
   my: {
@@ -140,6 +160,8 @@ export const strings = {
     failed: "ပို့၍မရပါ။ ကွန်ရက်နှင့် Claude တာမီနယ်ကို စစ်ပါ။", offline: "အလုပ်နေရာကို လော့ခ်ဖွင့်ပြီး အသင့်ဖြစ်လျှင် ပြန်ဖွင့်ပါ။",
     cli: "တာမီနယ်အမိန့်ကို ထည့်သွင်းပြီး ပလပ်အင်ကို ပြန်ဖွင့်ပါ။", storage: "ဤစက်ရှိ မှတ်တမ်းကို ဖတ်၍ သို့မဟုတ် သိမ်း၍ မရပါ။",
     profile: "ဤစက်ရှိ မူလပတ်ဝန်းကျင်ကို အသုံးပြုပါ။", stale: "ပရောဂျက်၊ အကောင့် သို့မဟုတ် စကားဝိုင်း ပြောင်းသွားသည်။ ပြန်ဖွင့်ပြီး စစ်ဆေးပါ။",
+    unsent: "စာမပို့ခဲ့ပါ။ ပြန်ဖွင့်ပြီး ပရောဂျက်နှင့် အကောင့်ကို စစ်ဆေးပါ။", deliveryUnknown: "စာပို့ပြီးမပြီး အတည်မပြုနိုင်ပါ။ ထပ်မပို့မီ ပြန်ဖွင့်ပြီး စကားဝိုင်းကို စစ်ဆေးပါ။",
+    notApplied: "ဤလုပ်ဆောင်ချက်ကို မလုပ်ခဲ့ပါ။ ပြန်ဖွင့်ပြီး စစ်ဆေးပါ။", actionUnknown: "ရလဒ်ကို အတည်မပြုနိုင်ပါ။ ပြန်ဖွင့်ပြီး စကားဝိုင်းကို စစ်ဆေးပါ။",
     unavailable: "ပရောဂျက်ဖွင့်ရန်မှ ဤစက်ရှိ မျှဝေထားသော ဖိုင်တွဲကို ဖွင့်ပြီး ပြန်စမ်းပါ။"
   },
   ps: {
@@ -153,6 +175,8 @@ export const strings = {
     failed: "لېږل ناکام شول. شبکه او د Claude ترمینل وګورئ.", offline: "کاري ځای پرانیزئ او چې چاپېریال چمتو شو پاڼه تازه کړئ.",
     cli: "د ترمینل کمانډ نصب او پلګین بیا پورته کړئ.", storage: "ځايي تاریخچه لوستل یا خوندي کېدلای نه شي.",
     profile: "اصلي ځايي چاپېریال وکاروئ.", stale: "پروژه، حساب یا خبرې بدلې شوې. پاڼه تازه او بیا یې وګورئ.",
+    unsent: "پیغام ونه لېږل شو. پاڼه تازه او پروژه او حساب وګورئ.", deliveryUnknown: "د پیغام لېږل نه شي تاییدېدای. تر بیا لېږلو مخکې پاڼه تازه او خبرې وګورئ.",
+    notApplied: "دا کار ترسره نه شو. پاڼه تازه او وګورئ.", actionUnknown: "پایله معلومه نه ده. پاڼه تازه او خبرې وګورئ.",
     unavailable: "د «پروژه پرانیستل» له لارې شریکه ځايي پوښۍ پرانیزئ او پاڼه تازه کړئ."
   },
   prs: {
@@ -166,6 +190,8 @@ export const strings = {
     failed: "ارسال ناکام شد. شبکه و ترمینل Claude را بررسی کنید.", offline: "قفل فضای کار را باز کنید و پس از آماده شدن محیط، صفحه را تازه کنید.",
     cli: "فرمان ترمینل را نصب کنید و افزونه را دوباره بارگیری کنید.", storage: "خواندن یا ذخیرهٔ تاریخچهٔ محلی ممکن نیست.",
     profile: "از محیط محلی پیش‌فرض استفاده کنید.", stale: "پروژه، حساب یا گفتگو تغییر کرده است. صفحه را تازه و بررسی کنید.",
+    unsent: "پیام فرستاده نشد. صفحه را تازه کنید و پروژه و حساب را بررسی کنید.", deliveryUnknown: "فرستادن پیام تأیید نشد. پیش از فرستادن دوباره، صفحه را تازه و گفتگو را بررسی کنید.",
+    notApplied: "این کار انجام نشد. صفحه را تازه و بررسی کنید.", actionUnknown: "نتیجهٔ کار معلوم نیست. صفحه را تازه و گفتگو را بررسی کنید.",
     unavailable: "از «باز کردن پروژه» پوشهٔ مشترک محلی را باز کنید و صفحه را تازه کنید."
   },
   am: {
@@ -179,6 +205,8 @@ export const strings = {
     failed: "መላክ አልተቻለም። አውታረ መረቡንና የClaude ተርሚናልን ይፈትሹ።", offline: "የሥራ ቦታውን ቆልፍ ይክፈቱ። አካባቢው ሲዘጋጅ ያድሱ።",
     cli: "የተርሚናል ትዕዛዙን ይጫኑና ተሰኪውን ዳግም ይጫኑ።", storage: "የኮምፒውተሩን ታሪክ ማንበብ ወይም ማስቀመጥ አልተቻለም።",
     profile: "ነባሪውን የአካባቢ የሥራ ቦታ ይጠቀሙ።", stale: "ፕሮጀክቱ፣ መለያው ወይም ውይይቱ ተቀይሯል። ያድሱና ያረጋግጡ።",
+    unsent: "መልዕክቱ አልተላከም። ገጹን ያድሱና ፕሮጀክቱን እና መለያውን ያረጋግጡ።", deliveryUnknown: "መልዕክቱ መላኩን ማረጋገጥ አልተቻለም። እንደገና ከመላክዎ በፊት ገጹን ያድሱና ውይይቱን ይመልከቱ።",
+    notApplied: "ድርጊቱ አልተፈጸመም። ገጹን ያድሱና ያረጋግጡ።", actionUnknown: "ውጤቱ አይታወቅም። ገጹን ያድሱና ውይይቱን ይመልከቱ።",
     unavailable: "በ«ፕሮጀክት ክፈት» የተጋራ አቃፊ ይክፈቱና ያድሱ።"
   },
   so: {
@@ -192,6 +220,8 @@ export const strings = {
     failed: "Diristu way fashilantay. Hubi shabakadda iyo terminalka Claude.", offline: "Fur qufulka goobta shaqada, sug inta ay diyaar noqonayso, kadibna cusboonaysii.",
     cli: "Ku rakib amarka terminalka oo dib u rar kordhinta.", storage: "Taariikhda kombiyuutarka lama akhrin karo ama lama kaydin karo.",
     profile: "Isticmaal deegaanka caadiga ah ee kombiyuutarkan.", stale: "Mashruuca, akoonka ama sheekada ayaa is beddelay. Cusboonaysii oo hubi.",
+    unsent: "Farriinta lama dirin. Cusboonaysii oo hubi mashruuca iyo akoonka.", deliveryUnknown: "Lama xaqiijin karo in farriinta la diray. Cusboonaysii oo hubi wada sheekaysiga ka hor intaadan mar kale dirin.",
+    notApplied: "Tallaabada lama fulin. Cusboonaysii oo hubi.", actionUnknown: "Natiijadu lama hubo. Cusboonaysii oo hubi wada sheekaysiga.",
     unavailable: "Ka fur gal la wadaago «Fur mashruuc», kadibna cusboonaysii."
   },
   ti: {
@@ -205,6 +235,8 @@ export const strings = {
     failed: "ምስዳድ ኣይተኻእለን። መርበብን ተርሚናል Claudeን መርምር።", offline: "መስርሒ ቦታ ክፈት፣ እቲ ከባቢ ምስ ተዳለወ ኣሐድስ።",
     cli: "ትእዛዝ ተርሚናል ጽዓን እሞ ነቲ ተወሳኺ ዳግም ጽዓኖ።", storage: "ናይዚ ኮምፒዩተር ታሪኽ ምንባብ ወይ ምዕቃብ ኣይተኻእለን።",
     profile: "ነቲ ነባሪ ናይዚ ኮምፒዩተር ከባቢ ተጠቐም።", stale: "ፕሮጀክት፣ ሕሳብ ወይ ዝርርብ ተቐይሩ። ኣሐድስ እሞ መርምር።",
+    unsent: "መልእኽቲ ኣይተላእከን። ገጽ ኣሐድስ እሞ ፕሮጀክትን ሕሳብን ኣረጋግጽ።", deliveryUnknown: "መልእኽቲ ከም ዝተላእከ ኣይተረጋገጸን። ቅድሚ ዳግም ምልኣኽ ገጽ ኣሐድስ እሞ ዝርርብ ርአ።",
+    notApplied: "እቲ ስጉምቲ ኣይተፈጸመን። ገጽ ኣሐድስ እሞ ኣረጋግጽ።", actionUnknown: "ውጽኢት ኣይተፈልጠን። ገጽ ኣሐድስ እሞ ዝርርብ ርአ።",
     unavailable: "ብ«ፕሮጀክት ክፈት» ነቲ ዝተኻፈልካዮ ማህደር ክፈት እሞ ኣሐድስ።"
   },
 };

@@ -2661,8 +2661,8 @@
       "runtime": "python3",
       "icon": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/plugins/project-chat/icon.svg",
       "archive": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/dist/project-chat-0.1.0.tar.gz",
-      "sha256": "c8b41e55852e91f6b2660e8260b0e81d7cb0a3ba8ecc2130e0585675f539bb2d",
-      "bytes": 26508
+      "sha256": "fb8dbcdebfaa07a77040715263cccaceef4ef4c0b9a708465bab7960ad6a2d4a",
+      "bytes": 28322
     },
     {
       "name": "sqlite",

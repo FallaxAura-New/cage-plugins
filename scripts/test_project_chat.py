@@ -179,6 +179,20 @@ class ProjectChat(unittest.TestCase):
         self.assertEqual(self.call("open")["turns"], previous["turns"])
         self.assertEqual(len(self.calls()), 1)
 
+    def test_reopen_selected_card_and_thread_only_in_previous_project(self):
+        card = self.call("open", account=SECONDARY)
+        earlier = self.finish(card, "B earlier")
+        self.finish(card, "B latest")
+        self.start(self.b)
+        restored = self.call("open", earlier, previousProject=str(self.b))
+        self.assertEqual(restored["account"], SECONDARY)
+        self.assertEqual(restored["turns"], earlier["turns"])
+        self.assertEqual(self.call("open", earlier, previousProject=str(self.b), chat="")["turns"], [])
+        self.start(self.a)
+        new = self.call("open", earlier, previousProject=str(self.b))
+        self.assertEqual((new["project"], new["account"], new["turns"]), (str(self.a), PRIMARY, []))
+        self.assertEqual(len(self.calls()), 2)
+
     def test_unavailable_and_unselected(self):
         self.set_default("")
         state = self.call("open")

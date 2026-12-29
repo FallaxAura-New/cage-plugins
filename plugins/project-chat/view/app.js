@@ -4,7 +4,7 @@ const $ = selector => document.querySelector(selector);
 const prompt = $("#prompt"), send = $("#send"), account = $("#account");
 const pending = new Map();
 let rpcID = 0;
-let state, t, dates, timer, revision = 0, waiting = false, visible = true;
+let state, restore, t, dates, timer, revision = 0, waiting = false, visible = true;
 
 function request(method, params) {
   return new Promise((resolve, reject) => {
@@ -28,7 +28,7 @@ window.addEventListener("message", event => {
     const previous = visible;
     visible = message.params.visible;
     if (!visible) clearTimeout(timer);
-    else if (!previous && t && !waiting) refresh();
+    else if (!previous && t && !waiting && !restore?.manual) refresh();
   }
   const call = pending.get(message.id);
   if (!call) return;
@@ -151,7 +151,10 @@ async function act(action, extra = {}, retry = 0) {
   if (waiting) return;
   clearTimeout(timer);
   const current = ++revision;
-  const args = !state ? {} : {
+  const selection = state || restore;
+  const args = action === "open" ? {
+    previousProject: selection?.project, account: selection?.account, chat: selection?.chat,
+  } : {
     context: state.context, account: state.account, chat: state.chat, turn: state.turns.at(-1)?.id || 0,
   };
   if (action !== "watch") {
@@ -167,9 +170,11 @@ async function act(action, extra = {}, retry = 0) {
       watch();
       return;
     }
-    if (action === "send" || data.context !== state?.context || data.account !== state?.account || data.chat !== state?.chat) {
+    if (action === "send" || data.project !== selection?.project ||
+        data.account !== selection?.account || data.chat !== selection?.chat) {
       prompt.value = "";
-    }
+    } else if (restore) prompt.value = restore.draft || "";
+    restore = null;
     state = data;
     render();
   } catch (error) {
@@ -177,11 +182,22 @@ async function act(action, extra = {}, retry = 0) {
     const unavailable = error.code === -32003 || error.code === -32002;
     const changed = error.problem === "stale";
     const restarting = error.code === -32005 || ((unavailable || changed) && (state || retry));
+    const write = ["send", "stop", "delete"].includes(action);
+    const rejected = unavailable || (error.problem && error.problem !== "storage");
+    if (state) {
+      // Never put a possibly delivered message back into the composer.
+      // For an uncertain first turn, refresh the latest chat to check the result.
+      const uncertain = action === "send" && !rejected;
+      restore = { project: state.project, account: state.account, manual: write,
+        chat: uncertain && !state.chat ? undefined : state.chat, draft: uncertain ? "" : prompt.value };
+    }
     state = null;
     prompt.value = "";
-    if (visible && restarting && retry < 3) {
-      // During Restart there may be no service yet. Only retry the read,
-      // never a message, stop or deletion whose result might have been lost.
+    if (write) {
+      // Keep the outcome visible until the user explicitly refreshes.
+      if (action === "send") render(rejected ? "unsent" : "deliveryUnknown");
+      else render(rejected ? "notApplied" : "actionUnknown");
+    } else if (visible && restarting && retry < 3) {
       render("loading");
       timer = setTimeout(() => act("open", {}, retry + 1), changed && !retry ? 0 : 400 * (retry + 1));
     } else render(error.problem || (unavailable ? "unavailable" : "offline"));
@@ -211,19 +227,21 @@ $("#new").onclick = () => act("read", { chat: "" });
 $("#refresh").onclick = refresh;
 $("#browse").onclick = () => browse(!$("#workspace").classList.contains("browsing"));
 account.onchange = () => {
-  const next = account.value;
+  restore = { project: state.project, account: account.value };
   state = null;
   prompt.value = "";
   render("loading");
-  act("open", { account: next });
+  act("open");
 };
 $("#delete").onclick = async () => {
   const selected = state;
   try {
     const result = await request("ui/confirm", { title: t.delete, message: t.confirm, danger: true, confirmLabel: t.delete });
-    if (result.confirmed && selected === state) act("delete");
+    if (!result.confirmed) return;
+    if (selected === state) act("delete");
+    else $("#notice").textContent = t.notApplied;
   } catch {
-    $("#notice").textContent = t.offline;
+    $("#notice").textContent = t.notApplied;
   }
 };
 

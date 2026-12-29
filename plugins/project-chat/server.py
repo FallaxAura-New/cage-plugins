@@ -24,6 +24,7 @@ TOOL = {
         "properties": {
             "action": {"type": "string", "enum": ["open", "read", "send", "watch", "stop", "delete"]},
             "context": {"type": "string"}, "account": {"type": "string"},
+            "previousProject": {"type": "string"},
             "chat": {"type": "string"}, "turn": {"type": "integer"},
             "prompt": {"type": "string", "maxLength": 32768},
         },
@@ -222,12 +223,16 @@ class Chat:
             _, self.roster, self.context, default = await asyncio.wait_for(self.check(), 15)
             if self.db is None:
                 self.db = history()
+            # This hint can restore a selection, never change the service's cwd.
+            previous = args.get("previousProject")
+            if previous is not None and previous != self.project:
+                account = ""
             if not account:
                 account = default or (self.roster[0]["id"] if len(self.roster) == 1 else "")
             if account and account not in {a["id"] for a in self.roster}:
                 account = ""
-            # Keep an older thread or an unsent draft when the same view regains focus.
-            return self.snapshot(account, chat if args.get("context") == self.context else None)
+            restore = previous == self.project or args.get("context") == self.context
+            return self.snapshot(account, args.get("chat") if restore else None)
 
         # A request can be replayed by the host after a service restart. Its
         # previous context must never launch a turn on the replacement server.
