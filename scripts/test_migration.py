@@ -146,6 +146,17 @@ class MigrationTest(unittest.TestCase):
         with self.assertRaisesRegex(bundle.ImportFailure, "不一致"):
             bundle.unpack(json.dumps(fixture(conflict, 10000)), PASSWORD)
 
+    def test_preview_reads_account_bound_region_and_branded_plan(self):
+        def snapshot(data):
+            device_package(data)
+            identity = data["cageIdentity"]
+            data["cage"].update(plan="Claude Pro", boundCountry=identity.pop("boundCountry"),
+                                boundTimezone=identity.pop("boundTimezone"))
+        self.source.write_text(json.dumps(fixture(snapshot, 10000)))
+        info = self.preview(self.source)
+        self.assertEqual((info["plan"], info["country"], info["timezone"]),
+                         ("Pro", "MY", "Asia/Kuala_Lumpur"))
+
     def test_migration_preview_keeps_raw_identifiers_private(self):
         info = self.preview(self.source)
         self.assertTrue(info["has_device"])
