@@ -163,10 +163,27 @@ class ProjectChat(unittest.TestCase):
         self.assertEqual(self.call("delete", old)["chats"], [])
         self.assertEqual(self.call("open", account=PRIMARY)["chats"], [])
 
+    def test_visible_page_across_restarts(self):
+        previous = self.finish(self.call("open"), "private to B")
+        # No command or conversation data is needed to verify the page's binding.
+        self.cli.chmod(0o600)
+        self.assertEqual(self.call("watch", previous, turn=0), {"running": 0})
+        self.cli.chmod(0o700)
+        self.start(self.a)
+        self.assertEqual(self.call("watch", previous, turn=0), {"error": "stale"})
+        opened = self.call("open")
+        self.assertEqual(opened["turns"], [])
+        self.assertEqual(self.call("send", previous, prompt="old draft"), {"error": "stale"})
+        self.start(self.b)
+        self.assertEqual(self.call("watch", opened), {"error": "stale"})
+        self.assertEqual(self.call("open")["turns"], previous["turns"])
+        self.assertEqual(len(self.calls()), 1)
+
     def test_unavailable_and_unselected(self):
         self.set_default("")
         state = self.call("open")
         self.assertEqual(state["account"], "")
+        self.assertEqual(self.call("watch", state), {"running": 0})
         self.assertEqual(self.call("send", state, prompt="unselected"), {"error": "stale"})
         other = self.call("open", account=SECONDARY)
         (self.home / "status").write_text(json.dumps({"ready": True, "account_locked": True}))

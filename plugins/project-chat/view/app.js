@@ -140,12 +140,14 @@ function render(error) {
 }
 
 function watch() {
-  // Notifications from the service are not forwarded by the workbench.
-  // Ask for the outstanding turn only, and only while the page is visible.
-  if (visible && state?.running) timer = setTimeout(() => act("watch"), 850);
+  // Opening another project restarts the service but leaves this frame visible.
+  // With no pending turn this checks only the in-memory context.
+  if (visible && state) {
+    timer = setTimeout(() => act("watch", { turn: state.running }), state.running ? 850 : 1500);
+  }
 }
 
-async function act(action, extra = {}) {
+async function act(action, extra = {}, retry = 0) {
   if (waiting) return;
   clearTimeout(timer);
   const current = ++revision;
@@ -161,7 +163,10 @@ async function act(action, extra = {}) {
     if (current !== revision) return;
     const data = result.structuredContent;
     if (!data || data.error || result.isError) throw { problem: data?.error };
-    if (action === "watch" && data.running) return;
+    if (action === "watch" && data.running === state.running) {
+      watch();
+      return;
+    }
     if (action === "send" || data.context !== state?.context || data.account !== state?.account || data.chat !== state?.chat) {
       prompt.value = "";
     }
@@ -169,17 +174,22 @@ async function act(action, extra = {}) {
     render();
   } catch (error) {
     if (current !== revision) return;
+    const unavailable = error.code === -32003 || error.code === -32002;
+    const changed = error.problem === "stale";
+    const restarting = error.code === -32005 || ((unavailable || changed) && (state || retry));
     state = null;
     prompt.value = "";
-    render(error.problem || (error.code === -32003 || error.code === -32002 ? "unavailable" : "offline"));
-  } finally {
-    if (current === revision) {
-      waiting = false;
-      controls();
-      watch();
-      if (!prompt.disabled && !$(".composer").hidden && action !== "open") prompt.focus();
-    }
+    if (visible && restarting && retry < 3) {
+      // During Restart there may be no service yet. Only retry the read,
+      // never a message, stop or deletion whose result might have been lost.
+      render("loading");
+      timer = setTimeout(() => act("open", {}, retry + 1), changed && !retry ? 0 : 400 * (retry + 1));
+    } else render(error.problem || (unavailable ? "unavailable" : "offline"));
   }
+  waiting = false;
+  controls();
+  watch();
+  if (!prompt.disabled && !$(".composer").hidden && action !== "open") prompt.focus();
 }
 
 function refresh() {

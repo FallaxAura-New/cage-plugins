@@ -2652,7 +2652,7 @@
         "views": [
           {
             "id": "chat",
-            "title": "项目对话",
+            "title": "Project Chat",
             "entry": "view/index.html",
             "server": "chat"
           }
@@ -2661,8 +2661,8 @@
       "runtime": "python3",
       "icon": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/plugins/project-chat/icon.svg",
       "archive": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/dist/project-chat-0.1.0.tar.gz",
-      "sha256": "26030625b5bc10ba6765e500b84ea8b6d06107c18ec788789f1ea50359a764bd",
-      "bytes": 26194
+      "sha256": "c8b41e55852e91f6b2660e8260b0e81d7cb0a3ba8ecc2130e0585675f539bb2d",
+      "bytes": 26508
     },
     {
       "name": "sqlite",

@@ -231,8 +231,13 @@ class Chat:
 
         # A request can be replayed by the host after a service restart. Its
         # previous context must never launch a turn on the replacement server.
-        if (self.db is None or args.get("context") != self.context or
-                account not in {a["id"] for a in self.roster} or not isinstance(chat, str)):
+        if self.db is None or args.get("context") != self.context:
+            raise Problem("stale")
+        # The workbench keeps the page across project changes. An idle page
+        # checks just this service instance, even before an account is chosen.
+        if action == "watch" and not turn:
+            return {"running": 0}
+        if account not in {a["id"] for a in self.roster} or not isinstance(chat, str):
             raise Problem("stale")
         row = self.db.execute("SELECT session FROM chats WHERE project = ? AND account = ? AND id = ?",
                               (self.project, account, chat)).fetchone()
