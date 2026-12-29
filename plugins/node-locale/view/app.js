@@ -45,7 +45,7 @@ window.addEventListener("message", event => {
 });
 
 async function tool(action, args = {}) {
-  const result = await request("tools/call", {name: "exit_locale_" + action, arguments: args});
+  const result = await request("tools/call", {name: "node_locale_" + action, arguments: args});
   if (result.isError) throw new Error(result.content.map(item => t[item.text] || t.failed).join(" "));
   return result.structuredContent;
 }

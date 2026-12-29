@@ -1,5 +1,5 @@
 {
-  "name": "exit-locale",
+  "name": "node-locale",
   "displayName": "Exit Locale",
   "version": "0.1.0",
   "description": "Save a time zone, system locale and browser language for each network exit. Confirm a preset to apply it while the environment is stopped.",

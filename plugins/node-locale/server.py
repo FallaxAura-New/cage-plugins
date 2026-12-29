@@ -12,7 +12,7 @@ import time
 HERE = Path(__file__).absolute().parent
 PROFILE = HERE.parent.parent
 CONFIG = PROFILE / "config.json"
-STORE = PROFILE / "exit-locale.json"
+STORE = PROFILE / "node-locale.json"
 VERSION = json.loads((HERE / "plugin.json").read_bytes())["version"]
 FIELDS = ("timezone", "locale", "browser_language")
 REQUIRED = {"status", "proxy.status", "proxy.select", "proxy.restart", "settings.get", "settings.patch"}
@@ -196,7 +196,7 @@ def apply(workbench, node, patch, operation, before):
 
 
 def tool(action, description, *keys):
-    return {"name": "exit_locale_" + action, "description": description, "_meta": {"ui": {"visibility": ["app"]}},
+    return {"name": "node_locale_" + action, "description": description, "_meta": {"ui": {"visibility": ["app"]}},
             "inputSchema": {"type": "object", "required": list(keys), "additionalProperties": False,
                             "properties": {k: {"type": "boolean" if k == "confirmed" else "string"} for k in keys}}}
 
@@ -220,7 +220,7 @@ def call(name, args):
     if not schema or not isinstance(args, dict) or set(args) != set(schema["required"]) or not all(
             isinstance(v, bool if k == "confirmed" else str) for k, v in args.items()):
         raise Failure("invalid")
-    if name == "exit_locale_apply":
+    if name == "node_locale_apply":
         # The host can restart and replay a failed MCP call. Never replay a write.
         if not pending or args["ticket"] != pending[0]:
             raise Failure("stale")
@@ -240,16 +240,16 @@ def call(name, args):
     node = args.get("node_id")
     if node is not None and not re.fullmatch("[a-f0-9]{24}", node):
         raise Failure("invalid")
-    if name == "exit_locale_remove":
+    if name == "node_locale_remove":
         if node in data:
             del data[node]
             persist(data)
         return {"presets": data}
     workbench = Workbench()
     state = workbench.snapshot()
-    if name == "exit_locale_list":
+    if name == "node_locale_list":
         return dict(state, presets=data)
-    if name == "exit_locale_save":
+    if name == "node_locale_save":
         values = {k: args[k] for k in FIELDS}
         if node not in state["nodes"] or state["nodes"][node]["blocked"]:
             raise Failure("unavailable")
@@ -272,7 +272,7 @@ def call(name, args):
 def respond(method, params):
     if method == "initialize":
         return {"protocolVersion": params["protocolVersion"], "capabilities": {"tools": {}},
-                "serverInfo": {"name": "exit-locale", "version": VERSION}}
+                "serverInfo": {"name": "node-locale", "version": VERSION}}
     if method == "ping":
         return {}
     if method == "tools/list":

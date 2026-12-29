@@ -1,4 +1,4 @@
-"""Run with python3 -m unittest scripts.test_exit_locale. No workbench required."""
+"""Run with python3 -m unittest scripts.test_node_locale. No workbench required."""
 from copy import deepcopy
 import importlib.util
 from pathlib import Path
@@ -6,20 +6,20 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-SOURCE = Path(__file__).resolve().parents[1] / "plugins" / "exit-locale" / "server.py"
+SOURCE = Path(__file__).resolve().parents[1] / "plugins" / "node-locale" / "server.py"
 TARGET = "b" * 24
 US = dict(timezone="America/Los_Angeles", locale="en_US.UTF-8", browser_language="en-US")
 
 
-class ExitLocaleTest(unittest.TestCase):
+class NodeLocaleTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        spec = importlib.util.spec_from_file_location("exit_locale", SOURCE)
+        spec = importlib.util.spec_from_file_location("node_locale", SOURCE)
         self.plugin = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.plugin)
         self.plugin.PROFILE = Path(tmp.name)
-        self.plugin.STORE = Path(tmp.name) / "exit-locale.json"
+        self.plugin.STORE = Path(tmp.name) / "node-locale.json"
         self.plugin.CONFIG = Path(tmp.name) / "config.json"
         self.plugin.CONFIG.write_text("{}")
         self.state = dict(running=False, busy=False, paused=True, active=True, core=False,
@@ -35,7 +35,7 @@ class ExitLocaleTest(unittest.TestCase):
         self.ticket = self.request("preview", node_id=TARGET)["ticket"]
 
     def request(self, action, **args):
-        return self.plugin.call("exit_locale_" + action, args)
+        return self.plugin.call("node_locale_" + action, args)
 
     def command(self, name, body=None):
         if name == "proxy.status":
