@@ -466,8 +466,8 @@
       "runtime": "python3",
       "icon": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/plugins/blender-lab/icon.svg",
       "archive": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/dist/blender-lab-0.1.0.tar.gz",
-      "sha256": "5a7f06861d991003621e4d41104b2136edae6fe73fa90f155263e4a13c688bae",
-      "bytes": 8185
+      "sha256": "76b4c57c53d40da08e8c46e7786497fc327466180d64383dd73921190b9caf36",
+      "bytes": 8587
     },
     {
       "name": "browser",

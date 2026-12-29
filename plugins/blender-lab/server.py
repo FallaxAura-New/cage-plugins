@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import socket
 import sys
+import threading
 import time
 
 
@@ -104,6 +105,10 @@ def call(name, args):
     raise ToolError("Unknown tool or invalid arguments.")
 
 
+def tool_error(message):
+    return {"result": {"isError": True, "content": [{"type": "text", "text": message}]}}
+
+
 def answer(request):
     method = request.get("method")
     params = request.get("params", {})
@@ -123,12 +128,34 @@ def answer(request):
         try:
             text = call(params.get("name"), params.get("arguments", {}))
         except (ToolError, UnicodeError, OSError) as error:
-            return {"result": {"isError": True, "content": [{"type": "text", "text": str(error)}]}}
+            return tool_error(str(error))
         return {"result": {"content": [{"type": "text", "text": text}]}}
     return {"error": {"code": -32601, "message": "Method not found"}}
 
 
+def write_reply(request, reply):
+    reply["jsonrpc"] = "2.0"
+    reply["id"] = request.get("id") if isinstance(request, dict) else None
+    sys.stdout.buffer.write(json.dumps(reply).encode("ascii") + b"\n")
+    sys.stdout.buffer.flush()
+
+
 def main():
+    # Serialize complete replies and the transition back to idle together.
+    lock = threading.Lock()
+    busy = False
+
+    def run_tool(request):
+        nonlocal busy
+        try:
+            reply = answer(request)
+        except Exception:
+            # A worker failure must not leave the session stuck or cause a replay.
+            reply = tool_error("Unexpected failure. Execution outcome unknown. Check Blender before retrying.")
+        with lock:
+            busy = False
+            write_reply(request, reply)
+
     # Binary stdio avoids the Windows console code page for non-ASCII names.
     for line in sys.stdin.buffer:
         try:
@@ -144,12 +171,18 @@ def main():
             elif type(request["id"]) not in (int, str):
                 reply = {"error": {"code": -32600, "message": "Invalid request ID"}}
                 request = None
+            elif request.get("method") == "tools/call":
+                # Never queue Python behind a slow call: it may be cancelled while waiting.
+                with lock:
+                    if not busy:
+                        busy = True
+                        threading.Thread(target=run_tool, args=(request,)).start()
+                        continue
+                reply = tool_error("Blender Lab is busy. This request was not sent to Blender.")
             else:
                 reply = answer(request)
-        reply["jsonrpc"] = "2.0"
-        reply["id"] = request.get("id") if isinstance(request, dict) else None
-        sys.stdout.buffer.write(json.dumps(reply).encode("ascii") + b"\n")
-        sys.stdout.buffer.flush()
+        with lock:
+            write_reply(request, reply)
 
 
 if __name__ == "__main__":
