@@ -19,8 +19,12 @@ BUSY = "源端仍有会话、后台任务或待处理的消息。请先让任务
 CHANGED = "项目、账号目录或会话已变化，请重新选择。"
 # Snapshots can contain copies of tool requests and authorization decisions.
 METADATA = {"api-request", "api-request-blob", "api-request-route", "api-request-shape",
-            "atis-latch", "cost-state", "last-prompt", "mode", "tools-used", "file-history-snapshot",
+            "atis-latch", "cost-state", "last-prompt", "mode", "permission-mode", "tools-used", "file-history-snapshot",
             "custom-title", "agent-name", "agent-color", "tag", "ai-title"}
+# Interactive Claude Code also records tool catalogs and session settings on the parent chain.
+ENVIRONMENT_ATTACHMENTS = {"environment", "model", "session_context", "date", "prompt_snapshot",
+                           "deferred_tools_delta", "agent_listing_delta", "skill_listing", "auto_mode",
+                           "remote_session_change"}
 
 
 def require(condition, message=FORMAT):
@@ -105,7 +109,7 @@ def project_history(raw, session_id, project, excluded=(), *, verify_prefix=None
         require(row.get("sessionId") and "cwd" in row, CHANGED)
         if kind in ("attachment", "system"):
             if kind == "attachment":
-                require(row["attachment"]["type"] in ("environment", "model", "session_context", "date", "prompt_snapshot"))
+                require(row["attachment"]["type"] in ENVIRONMENT_ATTACHMENTS)
             else:
                 require(row.get("subtype") in ("turn_duration", "stop_hook_summary"))
             links[key] = previous

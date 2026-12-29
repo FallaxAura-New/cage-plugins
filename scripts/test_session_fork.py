@@ -10,6 +10,7 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "plugins/environment-import"))
 import current
+import session_fork as fork
 import session_history as history
 
 
@@ -51,6 +52,18 @@ class ForkTest(unittest.TestCase):
         saved = list(map(json.loads, data.splitlines()))
         self.assertEqual([r["parentUuid"] for r in saved], [None] + [r["uuid"] for r in saved[:-1]])
         self.assertEqual(history.project_history(data, self.sid, self.project), data)
+
+    def test_interactive_environment_records_are_skipped_on_read_and_resume(self):
+        expected = history.project_history(encode(self.rows), self.sid, self.project)
+        permission = dict(type="permission-mode", sessionId=self.sid, permissionMode="private")
+        rows = [permission, *self.rows[:2]]
+        for kind in ("deferred_tools_delta", "agent_listing_delta", "skill_listing", "auto_mode", "remote_session_change"):
+            rows.append(dict(self.rows[1], uuid=str(uuid.uuid4()), parentUuid=rows[-1]["uuid"],
+                             attachment=dict(type=kind, data="private")))
+        rows.extend([dict(self.rows[2], parentUuid=rows[-1]["uuid"]), *self.rows[3:]])
+        self.assertEqual(history.project_history(encode(rows), self.sid, self.project), expected)
+        saved = encode([permission]) + expected
+        self.assertEqual(history.project_history(saved, self.sid, self.project, verify_prefix=4), expected)
 
     def test_refuse_incomplete_tool_snapshot_branch_queue_and_unknown_data(self):
         rows = self.rows
@@ -104,6 +117,25 @@ class ForkTest(unittest.TestCase):
                     self.assertEqual(staged.stat().st_mode & 0o777, 0o600)
                     raise InterruptedError
                 self.assertFalse(staged.parent.exists())
+
+    def test_changed_default_login_cannot_claim_the_new_users_history(self):
+        old = dict(id="a"*24, source="default", status="changed", email="old@example.test")
+        new = dict(id="b"*24, source="default", status="ready", email="new@example.test", enabled=False)
+        other = dict(id="c"*24, profile_id="d"*24, status="ready", email="other@example.test")
+        status = dict(local_vm_storage=True, ready=True, vm_running=True, projects=[], project_groups=[])
+        plugin = dict(name="environment-import", enabled=True, loaded=True)
+        tools = dict(http_status=200, body=dict(directory=str(fork.HERE.parent), plugins=[plugin]))
+
+        def choices(cards, importing=False):
+            (self.root / "claude-accounts.json").write_text(json.dumps(dict(accounts=cards)))
+            with patch.object(fork, "PROFILE", self.root), patch.object(current, "run_agent", side_effect=[status, tools]):
+                return list(fork.state(None, importing)[1])
+
+        self.assertEqual(choices([new, other]), [new["id"], other["id"]])
+        self.assertEqual(choices([old, other]), [other["id"]])
+        self.assertEqual(choices([old, new, other]), [other["id"]])
+        self.assertEqual(choices([old, new, other], importing=True), [new["id"], other["id"]])
+        self.assertEqual(choices([dict(old, status="ready"), new, other], importing=True), [other["id"]])
 
     def test_selected_code_slot_is_distinct_from_the_account_card(self):
         cards = [dict(id="a"*24, source="default", status="ready", label="one"),

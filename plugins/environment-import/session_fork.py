@@ -1,4 +1,5 @@
 """Opt-in foreground CLI for one local, already shared macOS project."""
+from collections import Counter
 from contextlib import contextmanager
 import json
 import os
@@ -54,8 +55,13 @@ def state(cli, importing):
                 and Path("/run/client-projects") not in [folder, *folder.parents]
                 and Path(status["environment_directory"]) not in [folder, *folder.parents]):
             folders[path] = owners.get(path, path)
-    accounts = {key: item for key, item in current.portable_accounts(PROFILE, code=True).items()
-                if item["_code"] and (not importing or (item["_status"] == "ready" and item["email"]))}
+    cards = current.portable_accounts(PROFILE, code=True)
+    ready = {key: item for key, item in cards.items()
+             if item["_code"] and item["_status"] == "ready" and item["email"].strip()}
+    # A login change can leave several cards pointing to the same default history.
+    # The target runner verifies its current login. Old transcripts have no such proof.
+    slots = Counter(card["_code"] for card in (ready if importing else cards).values())
+    accounts = {key: item for key, item in ready.items() if slots[item["_code"]] == 1}
     return folders, accounts
 
 
@@ -98,6 +104,7 @@ def main(token):
     project = choose("共享项目文件夹", {p: p for p in folders})
     directory = Path(project).stat()
     excluded = sorted(path for path, owner in folders.items() if owner != folders[project] and Path(project) in Path(path).parents)
+    require(accounts, "请检查 Claude Code 登录状态。多个账号共用的历史目录无法确认会话归属。")
     labels = {key: f"{item['displayName']} · {item['email']} · {key}" for key, item in accounts.items()}
     key = choose("Cage 目标账号" if importing else "Cage 源账号", labels)
     account = accounts[key]
