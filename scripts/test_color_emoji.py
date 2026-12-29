@@ -58,6 +58,8 @@ class OverlayTests(unittest.TestCase):
 
     def test_apply_preserves_text_and_uncovered_emoji(self):
         original = self.sans.read_bytes()
+        mono = self.sans.with_name("DejaVuSansMono.ttf")
+        mono.write_bytes(fixture("─☕0⚡"))
         self.assertEqual(fonts.run("status")["state"], "ready")
         self.assertFalse(fonts.STORE.exists())
         self.cache.assert_not_called()
@@ -73,8 +75,12 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.sans.read_bytes(), original)
         self.assertEqual((fonts.STORE / fonts.TEXT).read_bytes(), original)
         xml = ET.parse(fonts.RULE)
-        self.assertEqual([p.text for p in xml.findall(".//glob")], [str(self.sans)])
+        self.assertEqual([p.text for p in xml.findall("dir")], [str(fonts.STORE)])
+        rejected = xml.findall("selectfont/rejectfont/glob")
+        self.assertCountEqual([p.text for p in rejected], [str(self.sans), str(mono)])
         self.assertEqual([int(p.text) for p in xml.findall(".//charset/int")], [ord("☕")] * 2)
+        data, offsets = fonts.cmap((fonts.STORE / mono.name).read_bytes())
+        self.assertEqual(fonts.bmp_map(data, offsets[3, 1]), {ord("─"): 1, ord("0"): 3, ord("⚡"): 4})
         self.assertEqual(fonts.run("apply")["state"], "applied")
         self.cache.assert_called_once()
         for _ in range(2):
