@@ -109,15 +109,10 @@ async function sample() {
   if (stopped) $("notice").textContent += " " + text.stopped;
 }
 
-async function change(edit) {
-  const address = $("address").value.trim();
-  if (edit && (!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(address) || address === state.server)) {
-    $("invalid").hidden = false;
-    return;
-  }
+async function change(edit, address) {
   const title = edit ? text.edit : text.save;
   const target = edit ? state.server + " → " + address + " (" + state.port + ")" : state.samples[0];
-  const message = [state.node, target, edit ? text.editRisk : text.ruleRisk].join("\n");
+  const message = [text.target, state.node, target, edit ? text.editRisk : text.ruleRisk].join("\n");
   const result = await request("ui/confirm", {title, message, confirmLabel: edit ? text.apply : title, danger: true});
   if (!result.confirmed) return;
   phase = "write";
@@ -168,7 +163,18 @@ $("check").onclick = () => run(sample);
 $("stop").onclick = () => { stopped = true; render(); };
 $("edit").onclick = () => editor(true);
 $("cancel").onclick = () => { editor(false); $("edit").focus(); };
-$("apply").onclick = () => run(() => change(true));
+$("address").oninput = () => { $("invalid").hidden = true; };
+$("apply").onclick = () => {
+  const address = $("address").value.trim();
+  const parts = address.split(".");
+  if (address === state.server || parts.length !== 4 ||
+      parts.some(part => !/^(0|[1-9]\d{0,2})$/.test(part) || Number(part) > 255)) {
+    $("invalid").hidden = false;
+    $("address").focus();
+    return;
+  }
+  run(() => change(true, address));
+};
 $("save").onclick = () => run(() => change(false));
 
 const init = await request("ui/initialize", {protocolVersion: 1});

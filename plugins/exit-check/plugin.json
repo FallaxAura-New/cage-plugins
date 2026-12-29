@@ -2,7 +2,7 @@
   "name": "exit-check",
   "displayName": "Exit IP Check",
   "version": "0.1.0",
-  "description": "Check for rotating public IPv4 addresses before saving a static exit rule. Requires the full local CLI and an active proxy.",
+  "description": "On the current workbench host (remote over SSH), check for rotating public IPv4 addresses in the default environment before saving a static rule. That host needs the full CLI and a running proxy.",
   "icon": "icon.svg",
   "engines": { "cage": ">=0.2.9" },
   "kind": "host",
