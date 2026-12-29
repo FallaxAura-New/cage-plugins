@@ -1,0 +1,20 @@
+{
+  "name": "project-chat",
+  "displayName": "Project Chat",
+  "description": "Start and resume Claude Code conversations in the open project. Keep chat history on this computer, separate for each folder and account card.",
+  "version": "0.1.0",
+  "icon": "icon.svg",
+  "engines": { "cage": ">=0.2.9" },
+  "kind": "host",
+  "platforms": ["darwin", "windows", "linux"],
+  "permissions": ["commands", "files", "network"],
+  "categories": ["developer", "productivity"],
+  "contributes": {
+    "mcpServers": [
+      { "id": "chat", "command": ["python3", "-I", "-B", "-X", "utf8", "server.py", "${PROJECT_DIR}"] }
+    ],
+    "views": [
+      { "id": "chat", "title": "项目对话", "entry": "view/index.html", "server": "chat" }
+    ]
+  }
+}
