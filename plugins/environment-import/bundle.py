@@ -32,7 +32,7 @@ HARDWARE_KEYS = ("hostname", "uuid", "macAddress", "gatewayMacAddress",
                  "systemSerial", "boardSerial", "chassisSerial")
 
 
-def device_settings(identity, width, height):
+def device_settings(identity, account, width, height):
     device = identity.get("vmGuestIdentity")
     if device is None and not any(k in identity for k in ("vmGuestIdentity", "vmMachineId", "vmHostname")):
         return dict(migration=None, country="", timezone="", display={})
@@ -46,8 +46,11 @@ def device_settings(identity, width, height):
     if (identity.get("vmHostname", hardware["hostname"]) != hardware["hostname"]
             or identity.get("vmMachineId", mid) != mid):
         raise ImportFailure("包内两处设备信息不一致，请核对后重新导出。")
-    country = identity.get("boundCountry") or ""
-    timezone = identity.get("boundTimezone") or ""
+    # Some v1 exports keep both bindings on the account. Keep the pair
+    # together so a partial device binding never picks up a different region.
+    region = identity if "boundCountry" in identity or "boundTimezone" in identity else account
+    country = region.get("boundCountry") or ""
+    timezone = region.get("boundTimezone") or ""
     if ((country and not re.fullmatch("[A-Z]{2}", country))
             or (timezone and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+){0,3}", timezone))):
         raise ImportFailure("包内地区或时区无效。")
@@ -302,7 +305,8 @@ def preferences(payload, oauth):
     if not (type(width) is int and type(height) is int and 800 <= width <= 3840 and 600 <= height <= 2160):
         width, height = 1920, 1080
     plans = {"max": "Max", "pro": "Pro", "free": "Free", "team": "Team", "enterprise": "Enterprise"}
-    plan = plans.get(str(oauth.get("subscriptionType")).lower()) or plans.get(str(account.get("plan")).lower(), "")
+    account_plan = str(account.get("plan")).strip().lower().removeprefix("claude ")
+    plan = plans.get(str(oauth.get("subscriptionType")).lower()) or plans.get(account_plan, "")
     tier = oauth.get("rateLimitTier")
     if plan == "Max" and tier in ("default_claude_max_5x", "default_claude_max_20x"):
         plan += " " + tier.rsplit("_", 1)[1]
@@ -312,7 +316,7 @@ def preferences(payload, oauth):
     return dict(label=label.strip() or "Claude", email=email, plan=plan, code_present=bool(oauth),
                 browser_label=title("browserLabel"), desktop_label=title("desktopLabel", 100), organization=title("organization"),
                 width=width, height=height, device_only=payload.get("deviceOnly") is True,
-                **device_settings(identity, width, height))
+                **device_settings(identity, account, width, height))
 
 
 def code_metadata(payload):
