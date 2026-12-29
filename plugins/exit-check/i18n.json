@@ -1,0 +1,62 @@
+{
+  "zh-CN": {
+    "displayName": "出口检查",
+    "description": "保存静态出口规则前，检查同一节点的公网 IPv4 是否轮换。需要本机完整版 CLI 和已运行的代理。"
+  },
+  "zh-TW": {
+    "displayName": "出口檢查",
+    "description": "儲存靜態出口規則前，檢查同一節點的公用 IPv4 位址是否變動。需要本機完整版 CLI 和執行中的代理伺服器。"
+  },
+  "ru": {
+    "displayName": "Проверка выходного IP",
+    "description": "Проверьте, меняется ли публичный IPv4 узла, прежде чем сохранять правило статического IP. Нужны полная локальная версия CLI и работающий прокси."
+  },
+  "ar": {
+    "displayName": "فحص عنوان الخروج",
+    "description": "تحقّق من تغيّر عنوان IPv4 العام للعقدة قبل حفظ قاعدة خروج ثابتة. يتطلب الإصدار المحلي الكامل من CLI ووكيلاً قيد التشغيل."
+  },
+  "fa": {
+    "displayName": "بررسی نشانی خروجی",
+    "description": "پیش از ذخیرهٔ قانون خروجی ثابت، تغییر نشانی عمومی IPv4 گره را بررسی کنید. به نسخهٔ کامل محلی CLI و پراکسی فعال نیاز است."
+  },
+  "ko": {
+    "displayName": "출구 IP 확인",
+    "description": "고정 출구 규칙을 저장하기 전에 같은 노드의 공인 IPv4가 바뀌는지 확인합니다. 로컬 정식 CLI와 실행 중인 프록시가 필요합니다."
+  },
+  "es": {
+    "displayName": "Comprobar IP de salida",
+    "description": "Comprueba si cambia la IPv4 pública de un nodo antes de guardar una regla de salida estática. Requiere la CLI local completa y un proxy activo."
+  },
+  "my": {
+    "displayName": "အထွက် IP စစ်ဆေးရန်",
+    "description": "အထွက် IP အသေသတ်မှတ်ချက်ကို မသိမ်းမီ နုတ်တစ်ခုတည်း၏ အများသုံး IPv4 ပြောင်းလဲမှုကို စစ်ဆေးပါ။ စက်တွင်း CLI အပြည့်နှင့် အလုပ်လုပ်နေသော ပရောက်စီ လိုအပ်သည်။"
+  },
+  "be": {
+    "displayName": "Праверка выходнага IP",
+    "description": "Праверце, ці змяняецца публічны IPv4 вузла, перш чым захоўваць правіла статычнага IP. Патрэбны поўны лакальны CLI і актыўны проксі."
+  },
+  "ps": {
+    "displayName": "د وتلو IP کتل",
+    "description": "د ثابتې وتنې د قاعدې تر خوندي کولو مخکې وګورئ چې د همدې نوډ عامه IPv4 بدلېږي که نه. بشپړ ځايي CLI او فعال پراکسي ته اړتیا ده."
+  },
+  "prs": {
+    "displayName": "بررسی آدرس خروجی",
+    "description": "پیش از ذخیره کردن قاعدۀ خروجی ثابت، تغییر آدرس عمومی IPv4 گره را بررسی کنید. نسخۀ کامل محلی CLI و پراکسی فعال لازم است."
+  },
+  "am": {
+    "displayName": "የመውጫ IP ማረጋገጫ",
+    "description": "ቋሚ የመውጫ ደንብ ከማስቀመጥዎ በፊት የአንድ ኖድ ይፋዊ IPv4 ይቀያየር እንደሆነ ያረጋግጡ። ሙሉ የአካባቢ CLI እና ንቁ ፕሮክሲ ያስፈልጋሉ።"
+  },
+  "so": {
+    "displayName": "Hubinta IP-ga bixitaanka",
+    "description": "Hubi haddii cinwaanka guud ee IPv4 ee hal nood is beddelo ka hor kaydinta xeerka bixitaanka joogtada ah. Waxa loo baahan yahay CLI maxalli ah oo buuxa iyo wakiil shaqaynaya."
+  },
+  "ti": {
+    "displayName": "መርመራ መውጽኢ IP",
+    "description": "ቀዋሚ ሕጊ መውጽኢ ቅድሚ ምዕቃብካ፡ ህዝባዊ IPv4 ናይ ሓደ ኖድ ይቀያየር እንተ ኾይኑ መርምር። ምሉእ ናይቲ ኮምፒዩተር CLI ከምኡውን ዝሰርሕ ፕሮክሲ የድሊ።"
+  },
+  "fr": {
+    "displayName": "Vérifier l’IP de sortie",
+    "description": "Vérifiez si l’IPv4 publique d’un même nœud change avant d’enregistrer une règle de sortie statique. Nécessite la CLI locale complète et un proxy actif."
+  }
+}
