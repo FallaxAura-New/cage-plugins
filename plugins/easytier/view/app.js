@@ -143,12 +143,20 @@ el("connect").onclick = () => {
 };
 el("disconnect").onclick = () => update("disconnect");
 async function copy(button, value) {
+  el("error").textContent = "";
   try {
     await request("ui/copy", { text: value });
     button.textContent = text.copied;
     setTimeout(() => { button.textContent = text[button.dataset.text]; }, 1600);
   } catch {
+    if (button.closest("[hidden]")) return;
+    button.textContent = text[button.dataset.text];
     el("error").textContent = text.copyFailed;
+    if (button === el("release")) {
+      const url = document.createElement("code");
+      url.textContent = value;
+      el("error").append(url);
+    }
   }
 }
 el("copy").onclick = () => copy(el("copy"), el("address").textContent);

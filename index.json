@@ -1483,8 +1483,8 @@
       "runtime": "python3",
       "icon": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/plugins/easytier/icon.svg",
       "archive": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/dist/easytier-0.1.0.tar.gz",
-      "sha256": "077d2b4c44d6a0bf62394ed3233aed2216439cec5c76405e0e0954e66dc4179a",
-      "bytes": 13891
+      "sha256": "6079c2929dee3aee71057ef98990845445afe0f0fe345d201fb1fa17e4416811",
+      "bytes": 13985
     },
     {
       "name": "environment-import",
