@@ -60,7 +60,8 @@ class TestImport(unittest.TestCase):
                 self.assertEqual(argv[-4:], ["--input", "-", "--wait", "30s"])
                 body = json.loads(options["input"])
                 self.assertEqual(set(body), {"content", "name"})
-                self.assertEqual(json.loads(body["content"]), {"proxies": self.proxies})
+                self.content = body["content"]
+                self.assertEqual(json.loads(self.content), {"proxies": self.proxies})
                 self.assertEqual(body["name"], "Xray " + TICKET)
                 if self.status == "timeout":
                     raise subprocess.TimeoutExpired(argv, 30)
@@ -98,6 +99,11 @@ class TestImport(unittest.TestCase):
         self.ops.clear()
         self.exchange(submit)
         self.assertNotIn("proxy.import", self.ops)
+
+    def test_credentials_keep_unicode_line_breaks_escaped_for_yaml(self):
+        self.proxies = [dict(NODE, password="mock-\u0085中文𠮷\\u0085\u2028\u2029end")]
+        self.assertEqual(self.run_import()["structuredContent"]["state"], "done")
+        self.assertEqual(len(self.content.splitlines()), 1)
 
     def test_partial_result_uses_verified_source_indexes(self):
         self.proxies.append(dict(NODE, name="Xray #3"))

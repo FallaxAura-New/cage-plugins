@@ -123,7 +123,8 @@ def import_nodes(request, proxies, authorized):
         return verify(before, label, proxies, {}, before)
     if not before["core_available"]:
         return {"state": "unavailable"}
-    body = {"name": label, "content": json.dumps({"proxies": proxies}, ensure_ascii=False)}
+    # The native YAML reader folds a literal U+0085 in a credential to a space.
+    body = {"name": label, "content": json.dumps({"proxies": proxies})}
     try:
         job = agent(cli, "proxy.import", body)
     except Exception:

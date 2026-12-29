@@ -3278,8 +3278,8 @@
       "runtime": "python3",
       "icon": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/plugins/xray-import/icon.svg",
       "archive": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/dist/xray-import-0.1.0.tar.gz",
-      "sha256": "b3341a932862ad39a275ca8a6cf61123087a1fbac2226ebf4b954a2a5f7c33c8",
-      "bytes": 27916
+      "sha256": "0c2595618e219ee7b8b2f1f71ed7844dbfc491777a217a7ff42307cc516b3385",
+      "bytes": 27976
     },
     {
       "name": "desktop-control",

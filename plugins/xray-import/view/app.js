@@ -80,8 +80,8 @@ function render(rows, skipped = [], saved = false) {
         info.push(route.join(" → "));
       }
       if (row.pinned) info.push("TLS · SHA-256");
-      if (row.up) info.push("↑ " + row.up);
-      if (row.down) info.push("↓ " + row.down);
+      if (row.up) info.push("↑\u00a0" + row.up.replace(" ", "\u00a0"));
+      if (row.down) info.push("↓\u00a0" + row.down.replace(" ", "\u00a0"));
       if (info.length) detail.dir = "ltr";
       detail.textContent = info.join("   ·   ") || (saved ? t.imported : t.ready);
     }
