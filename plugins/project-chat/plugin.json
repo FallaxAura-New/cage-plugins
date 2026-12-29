@@ -1,7 +1,7 @@
 {
   "name": "project-chat",
   "displayName": "Project Chat",
-  "description": "Start and resume Claude Code conversations in the open project. Keep chat history on this computer, separate for each folder and account card.",
+  "description": "Start or resume Claude Code chats in the open project. The current workbench host runs commands and keeps a separate history for each folder and account card. Over SSH, both happen on the remote host.",
   "version": "0.1.0",
   "icon": "icon.svg",
   "engines": { "cage": ">=0.2.9" },
