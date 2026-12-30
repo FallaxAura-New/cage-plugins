@@ -21,6 +21,9 @@ args = sys.argv[1:]
 profile = home / ".claude-cage"
 state = json.loads((home / "status").read_text())
 if args == ["agent", "call", "status"]:
+    # A new project can be activated after the controller took its snapshot.
+    if (home / "next-status").exists():
+        (home / "next-status").replace(home / "status")
     print(json.dumps({"config_path": str(profile / "config.json"), "data": state}))
 elif args == ["account", "list"]:
     if (home / "pause").exists():
@@ -75,6 +78,15 @@ class ProjectChat(unittest.TestCase):
         (self.home / "status").write_text(json.dumps(
             {"ready": True, "workspace": str(project), "projects": [str(project)]}))
 
+    def switch_while_queued(self, *, notify=True):
+        # Both folders remain shared. A slower project plugin is still restarting.
+        new = self.home / "new"
+        new.write_text(json.dumps({"ready": True, "workspace": str(self.a),
+                                   "projects": [str(self.a), str(self.b)]}))
+        new.replace(self.home / "status")
+        if notify:
+            (self.home / ".claude-cage/workbench.json").touch()
+
     def start(self, project):
         self.close()
         self.activate(project)
@@ -128,6 +140,13 @@ class ProjectChat(unittest.TestCase):
         log = self.home / "calls"
         return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
+    def running_command(self, n=1):
+        for _ in range(150):
+            if len(self.calls()) == n:
+                return self.calls()[-1][0]
+            time.sleep(0.02)
+        self.fail("command did not start")
+
     def test_scope_and_resume(self):
         state = self.call("open")
         self.assertNotIn("@", json.dumps(state))
@@ -177,6 +196,56 @@ class ProjectChat(unittest.TestCase):
         self.start(self.b)
         self.assertEqual(self.call("watch", opened), {"error": "stale"})
         self.assertEqual(self.call("open")["turns"], previous["turns"])
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_old_service_cannot_read_or_delete_after_activation(self):
+        done = self.finish(self.call("open"), "private")
+        self.switch_while_queued(notify=False)
+        for action in ("read", "watch", "delete"):
+            with self.subTest(action=action):
+                self.assertEqual(self.call(action, done), {"error": "stale"})
+        self.switch_while_queued()
+        self.assertEqual(self.call("watch", done, turn=0), {"error": "stale"})
+        self.start(self.b)
+        self.assertEqual(self.call("open")["turns"], done["turns"])
+
+    def test_recheck_before_starting_command(self):
+        page = self.call("open")
+        (self.home / "next-status").write_text(json.dumps(
+            {"ready": True, "workspace": str(self.a), "projects": [str(self.a), str(self.b)]}))
+        self.assertEqual(self.finish(page, "do not dispatch"), {"error": "stale"})
+        self.assertEqual(self.calls(), [])
+
+    def test_stop_old_turn_without_returning_its_history(self):
+        job = self.call("send", self.call("open"), prompt="wait")
+        pid = self.running_command()
+        self.switch_while_queued(notify=False)
+        self.assertEqual(self.call("stop", job), {"error": "stale", "stopRequested": True})
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def test_switch_during_command_with_no_page_polling(self):
+        job = self.call("send", self.call("open"), prompt="wait")
+        pid = self.running_command()
+        # A settings write alone must not interrupt the command.
+        (self.home / ".claude-cage/workbench.json").write_text("{}")
+        self.assertEqual(self.call("watch", job), {"running": job["running"]})
+        os.kill(pid, 0)
+        self.switch_while_queued()
+        for _ in range(150):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.02)
+        else:
+            self.fail("the previous command survived until the next page action")
+        self.assertEqual(self.call("watch", job), {"error": "stale"})
+        self.start(self.a)
+        self.assertEqual(self.call("open")["chats"], [])
+        self.start(self.b)
+        turn = self.call("open")["turns"][-1]
+        self.assertEqual((turn["state"], turn["reply"]), ("interrupted", ""))
         self.assertEqual(len(self.calls()), 1)
 
     def test_reopen_selected_card_and_thread_only_in_previous_project(self):
@@ -254,12 +323,7 @@ class ProjectChat(unittest.TestCase):
         for n, action in enumerate(("stop", "eof", "signal"), 1):
             state = self.call("open")
             task = self.call("send", state, chat="", turn=0, prompt="wait")
-            for _ in range(100):
-                if len(self.calls()) == n:
-                    break
-                time.sleep(0.02)
-            self.assertEqual(len(self.calls()), n)
-            pid = self.calls()[-1][0]
+            pid = self.running_command(n)
             self.assertEqual(self.call("send", task, prompt="racing"), {"error": "busy"})
             self.assertEqual(self.call("stop", task, turn=0), {"error": "stale"})
             os.kill(pid, 0)

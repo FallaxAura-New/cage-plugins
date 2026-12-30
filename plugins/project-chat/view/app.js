@@ -141,7 +141,7 @@ function render(error) {
 
 function watch() {
   // Opening another project restarts the service but leaves this frame visible.
-  // With no pending turn this checks only the in-memory context.
+  // An idle check returns no messages and leaves the draft untouched.
   if (visible && state) {
     timer = setTimeout(() => act("watch", { turn: state.running }), state.running ? 850 : 1500);
   }
@@ -165,7 +165,7 @@ async function act(action, extra = {}, retry = 0) {
     const result = await request("tools/call", { name: "project_chat", arguments: { ...args, action, ...extra } });
     if (current !== revision) return;
     const data = result.structuredContent;
-    if (!data || data.error || result.isError) throw { problem: data?.error };
+    if (!data || data.error || result.isError) throw { problem: data?.error, stopRequested: data?.stopRequested };
     if (action === "watch" && data.running === state.running) {
       watch();
       return;
@@ -196,10 +196,16 @@ async function act(action, extra = {}, retry = 0) {
     if (write) {
       // Keep the outcome visible until the user explicitly refreshes.
       if (action === "send") render(rejected ? "unsent" : "deliveryUnknown");
-      else render(rejected ? "notApplied" : "actionUnknown");
+      else if (action === "stop" && error.stopRequested) {
+        render(error.problem);
+        $("#notice").prepend(t.stopped + " ");
+      } else render(rejected ? "notApplied" : "actionUnknown");
     } else if (visible && restarting && retry < 3) {
       render("loading");
       timer = setTimeout(() => act("open", {}, retry + 1), changed && !retry ? 0 : 400 * (retry + 1));
+    } else if (action === "open" && changed) {
+      // Removing the active project can leave this service bound to the old folder.
+      render("unavailable");
     } else render(error.problem || (unavailable ? "unavailable" : "offline"));
   }
   waiting = false;

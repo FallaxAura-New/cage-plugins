@@ -49,7 +49,7 @@ def executable(project):
     raise Problem("cli")
 
 
-async def invoke(command, *, cwd=None, prompt=None):
+async def invoke(command, *, cwd=None, prompt=None, monitor=None):
     options = ({"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt"
                else {"start_new_session": True})
     try:
@@ -58,8 +58,14 @@ async def invoke(command, *, cwd=None, prompt=None):
     except OSError:
         raise Problem("cli")
     try:
-        stdout, stderr = await asyncio.get_running_loop().run_in_executor(
+        output = asyncio.get_running_loop().run_in_executor(
             None, child.communicate, prompt.encode() if prompt else None)
+        # A project switch can queue our restart behind another plugin. Keep
+        # checking for changes even if the page is hidden or has been closed.
+        while monitor and not output.done():
+            await asyncio.wait([output], timeout=0.15)
+            await monitor()
+        stdout, stderr = await output
         return child.returncode, stdout, stderr
     finally:
         # Cancelling the connection also stops the non-interactive command it owns.
@@ -140,6 +146,18 @@ def history():
     return db
 
 
+def project_stamp():
+    # File replacement is only a hint to query the CLI. Never read grants or
+    # infer the active directory from the workbench's private settings.
+    def stamp(name):
+        try:
+            stat = (PROFILE / name).stat()
+            return stat.st_ino, stat.st_mtime_ns
+        except OSError:
+            return None
+    return stamp("workbench.json"), stamp("projects.json")
+
+
 class Chat:
     def __init__(self, project):
         self.project = project
@@ -152,26 +170,39 @@ class Chat:
         # A bare CLI there would talk to a different controller.
         if Path(__file__).resolve().parent != (PROFILE / "plugins" / "project-chat").resolve():
             raise Problem("profile")
-        project = Path(self.project)
-        cli = executable(project)
-        code, output, _ = await invoke([cli, "account", "list"])
+        self.cli = executable(Path(self.project))
+        code, output, _ = await invoke([self.cli, "account", "list"])
         if code:
             raise Problem("offline")
         roster, default = accounts(output)
-        # Check the active project last, immediately before a possible send.
-        code, output, _ = await invoke([cli, "agent", "call", "status"])
-        status = json.loads(output)
-        data = status.get("data") or {}
-        if code or data.get("account_locked") or not data.get("ready"):
+        await self.check_project()
+        return roster, self.instance + default, default
+
+    async def check_changes(self):
+        if project_stamp() != self.stamp:
+            await self.check_project()
+
+    async def check_project(self):
+        stamp = project_stamp()
+        project = Path(self.project)
+        try:
+            code, output, _ = await asyncio.wait_for(invoke([self.cli, "agent", "call", "status"]), 15)
+            status = json.loads(output)
+            data = status.get("data") or {}
+            if code or data.get("account_locked") or not data.get("ready"):
+                raise Problem("offline")
+            if Path(status["config_path"]).resolve() != (PROFILE / "config.json").resolve():
+                raise Problem("profile")
+            # A stale cwd could otherwise be treated as a request to share it again.
+            active = (data.get("workspace") == self.project and self.project in data.get("projects", [])
+                      and project.is_dir() and project.resolve() == project)
+        except (asyncio.TimeoutError, KeyError, ValueError, TypeError, AttributeError, OSError):
             raise Problem("offline")
-        if Path(status["config_path"]).resolve() != (PROFILE / "config.json").resolve():
-            raise Problem("profile")
-        # A removed project may leave the previous server alive. The CLI would
-        # otherwise treat cwd as a request to share that directory again.
-        if (data.get("workspace") != self.project or self.project not in data.get("projects", [])
-                or not project.is_dir() or project.resolve() != project):
+        if not active:
+            if self.task is not asyncio.current_task():
+                await self.stop()
             raise Problem("stale")
-        return cli, roster, self.instance + default, default
+        self.stamp = stamp
 
     def snapshot(self, account, chat):
         chats = self.db.execute("""
@@ -189,17 +220,22 @@ class Chat:
                 "chats": [dict(row) for row in chats], "chat": chat, "turns": turns,
                 "running": running, "busy": bool(self.running and not running)}
 
-    async def run(self, cli, account, chat, session, turn, prompt):
-        command = [cli, "account", "run", account, "--", "-p", "--output-format", "json"]
+    async def run(self, account, chat, session, turn, prompt):
+        command = [self.cli, "account", "run", account, "--", "-p", "--output-format", "json"]
         if session:
             command.extend(["--resume", session])
         try:
-            result = await invoke(command, cwd=self.project, prompt=prompt)
+            # The page already received its acknowledgement. Recheck before
+            # launching a command rather than relying on the send snapshot.
+            await self.check_project()
+            result = await invoke(command, cwd=self.project, prompt=prompt, monitor=self.check_changes)
             actual, text, state = answer(*result, session)
             with self.db:
                 self.db.execute("UPDATE chats SET session = ? WHERE id = ?", (actual, chat))
                 self.db.execute("UPDATE turns SET reply = ?, state = ? WHERE id = ?", (text, state, turn))
         except (Problem, sqlite3.Error) as error:
+            if str(error) == "stale":
+                return  # Keep the interrupted turn in the original project.
             state = "invalid" if isinstance(error, sqlite3.IntegrityError) else "storage"
             # A failed write still leaves the previously committed interrupted turn.
             with contextlib.suppress(sqlite3.Error), self.db:
@@ -220,7 +256,7 @@ class Chat:
         action, account = args.get("action"), args.get("account", "")
         chat, turn = args.get("chat", ""), args.get("turn", 0)
         if action == "open":
-            _, self.roster, self.context, default = await asyncio.wait_for(self.check(), 15)
+            self.roster, self.context, default = await asyncio.wait_for(self.check(), 15)
             if self.db is None:
                 self.db = history()
             # This hint can restore a selection, never change the service's cwd.
@@ -238,9 +274,9 @@ class Chat:
         # previous context must never launch a turn on the replacement server.
         if self.db is None or args.get("context") != self.context:
             raise Problem("stale")
-        # The workbench keeps the page across project changes. An idle page
-        # checks just this service instance, even before an account is chosen.
+        # An idle watch returns no history and needs no CLI unless a setting changed.
         if action == "watch" and not turn:
+            await self.check_changes()
             return {"running": 0}
         if account not in {a["id"] for a in self.roster} or not isinstance(chat, str):
             raise Problem("stale")
@@ -249,6 +285,7 @@ class Chat:
         if chat and row is None:
             raise Problem("stale")
         if action == "read":
+            await self.check_project()
             return self.snapshot(account, chat)
 
         last = self.db.execute("SELECT max(id) FROM turns WHERE chat = ?", (chat,)).fetchone()[0] or 0
@@ -256,15 +293,26 @@ class Chat:
             raise Problem("stale")
         if action == "watch":
             if turn and self.running == turn:
+                await self.check_changes()
                 return {"running": turn}
+            await self.check_project()
         elif action == "stop":
-            if turn and self.running == turn:
+            stopping = turn and self.running == turn
+            if stopping:
                 await self.stop()
                 with self.db:
                     self.db.execute("UPDATE turns SET state = 'stopped' WHERE id = ?", (turn,))
+            # Cancel first, even if the old service may no longer show this chat.
+            try:
+                await self.check_project()
+            except Problem as error:
+                if stopping:
+                    return {"error": str(error), "stopRequested": True}
+                raise
         elif self.running:
             raise Problem("busy")
         elif action == "delete" and chat:
+            await self.check_project()
             with self.db:
                 self.db.execute("DELETE FROM chats WHERE id = ?", (chat,))
             chat = None
@@ -272,7 +320,7 @@ class Chat:
             prompt = args.get("prompt")
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 32768:
                 raise Problem("invalid")
-            cli, roster, context, _ = await asyncio.wait_for(self.check(), 15)
+            roster, context, _ = await asyncio.wait_for(self.check(), 15)
             selected = next(a for a in self.roster if a["id"] == account)
             if context != self.context or selected not in roster:
                 raise Problem("stale")
@@ -286,7 +334,7 @@ class Chat:
                 # The durable default is also the recovery state after a crash.
                 turn = self.db.execute("INSERT INTO turns(chat, prompt) VALUES(?, ?)", (chat, prompt)).lastrowid
             self.running = turn
-            self.task = asyncio.create_task(self.run(cli, account, chat, row and row["session"], turn, prompt))
+            self.task = asyncio.create_task(self.run(account, chat, row and row["session"], turn, prompt))
         else:
             raise Problem("invalid")
         return self.snapshot(account, chat)
