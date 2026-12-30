@@ -183,7 +183,8 @@ async function act(action, extra = {}, retry = 0) {
     const changed = error.problem === "stale";
     const restarting = error.code === -32005 || ((unavailable || changed) && (state || retry));
     const write = ["send", "stop", "delete"].includes(action);
-    const rejected = unavailable || (error.problem && error.problem !== "storage");
+    // A replacement service may reject a replay of an already committed write.
+    const rejected = error.code === -32003 || (error.problem && !["storage", "unknown"].includes(error.problem));
     if (state) {
       // Never put a possibly delivered message back into the composer.
       // For an uncertain first turn, refresh the latest chat to check the result.

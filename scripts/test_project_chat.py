@@ -159,7 +159,7 @@ class ProjectChat(unittest.TestCase):
         self.assertEqual(self.call("send", first, prompt="removed"), {"error": "stale"})
         self.start(self.a)
         self.assertEqual(self.call("open")["chats"], [])
-        self.assertEqual(self.call("send", first, prompt="stale"), {"error": "stale"})
+        self.assertEqual(self.call("send", first, prompt="stale"), {"error": "unknown"})
         self.start(self.b)
         state = self.call("open")
         self.assertEqual(state["chat"], first["chat"])
@@ -192,10 +192,26 @@ class ProjectChat(unittest.TestCase):
         self.assertEqual(self.call("watch", previous, turn=0), {"error": "stale"})
         opened = self.call("open")
         self.assertEqual(opened["turns"], [])
-        self.assertEqual(self.call("send", previous, prompt="old draft"), {"error": "stale"})
+        self.assertEqual(self.call("send", previous, prompt="old draft"), {"error": "unknown"})
         self.start(self.b)
         self.assertEqual(self.call("watch", opened), {"error": "stale"})
         self.assertEqual(self.call("open")["turns"], previous["turns"])
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_replayed_write_after_lost_reply(self):
+        page = self.call("open")
+        saved = self.finish(page, "already handled")
+        # The host lost the original response and delivers the same write
+        # to a new process. It cannot vouch for the previous process.
+        for folder in (self.a, self.b):
+            self.start(folder)
+            self.assertEqual(self.call("send", page, prompt="already handled"), {"error": "unknown"})
+            current = self.call("open")
+            self.assertEqual(current["turns"], saved["turns"] if folder == self.b else [])
+            for action in ("delete", "stop"):
+                self.assertEqual(self.call(action, saved), {"error": "unknown"})
+            self.assertEqual(self.call("watch", saved), {"error": "stale"})
+        self.assertEqual(self.call("open")["turns"], saved["turns"])
         self.assertEqual(len(self.calls()), 1)
 
     def test_old_service_cannot_read_or_delete_after_activation(self):

@@ -225,8 +225,8 @@ class Chat:
         if session:
             command.extend(["--resume", session])
         try:
-            # The page already received its acknowledgement. Recheck before
-            # launching a command rather than relying on the send snapshot.
+            # The turn is committed, but its acknowledgement can be lost.
+            # Recheck the project before launching the command.
             await self.check_project()
             result = await invoke(command, cwd=self.project, prompt=prompt, monitor=self.check_changes)
             actual, text, state = answer(*result, session)
@@ -270,9 +270,11 @@ class Chat:
             restore = previous == self.project or args.get("context") == self.context
             return self.snapshot(account, args.get("chat") if restore else None)
 
-        # A request can be replayed by the host after a service restart. Its
-        # previous context must never launch a turn on the replacement server.
+        # The host may replay a call after losing the first reply. A new
+        # process cannot say whether the previous one committed that write.
         if self.db is None or args.get("context") != self.context:
+            if action in ("send", "delete", "stop") and not str(args.get("context")).startswith(self.instance):
+                raise Problem("unknown")
             raise Problem("stale")
         # An idle watch returns no history and needs no CLI unless a setting changed.
         if action == "watch" and not turn:
