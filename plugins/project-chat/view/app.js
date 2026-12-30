@@ -181,10 +181,11 @@ async function act(action, extra = {}, retry = 0) {
     if (current !== revision) return;
     const unavailable = error.code === -32003 || error.code === -32002;
     const changed = error.problem === "stale";
-    const restarting = error.code === -32005 || ((unavailable || changed) && (state || retry));
+    // A manual refresh can still reach the old project after the view was cleared.
+    const restarting = error.code === -32005 || ((error.code === -32003 || changed) && (selection || retry));
     const write = ["send", "stop", "delete"].includes(action);
     // A replacement service may reject a replay of an already committed write.
-    const rejected = error.code === -32003 || (error.problem && !["storage", "unknown"].includes(error.problem));
+    const rejected = unavailable || (error.problem && !["storage", "unknown"].includes(error.problem));
     if (state) {
       // Never put a possibly delivered message back into the composer.
       // For an uncertain first turn, refresh the latest chat to check the result.

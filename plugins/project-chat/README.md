@@ -4,9 +4,11 @@
 
 **命令执行和记录保存都在当前工作台所在的主机上。** 使用本机工作台时，这台主机就是当前电脑。通过 SSH 连接时，页面在客户端显示，命令、账号卡片、项目和插件记录都在远程主机。
 
+**草稿，尚未上架。** 测试需要包含[项目切换期间的调用修复](https://github.com/Lee-xeo/Claude-Cage/commit/5a6677ec57212c8e4de2026f10878b101e4d2269)的 Cage 完整版。正式版 0.2.9 缺少这项修复。清单中的 `>=0.2.9` 供同版本号的开发构建测试，上架前须按实际发布版本更新。
+
 ## 使用
 
-1. 使用 Cage 0.2.9 或更高版本的完整版和工作台主机的默认环境。在该主机上准备好 Python 3.8+（含 SQLite）及[终端命令](https://github.com/Lee-xeo/Claude-Cage/blob/main/docs/guide/workbench.md)。工作台的 PATH 需能找到 macOS 的 `cage`、Windows 的 `cage.exe` 或 Linux 的 `claude-cage`。在工作台为账号卡片授权 Code 即可。
+1. 使用工作台主机的默认环境。在该主机上准备好 Python 3.8+（含 SQLite）及[终端命令](https://github.com/Lee-xeo/Claude-Cage/blob/main/docs/guide/workbench.md)。工作台的 PATH 需能找到 macOS 的 `cage`、Windows 的 `cage.exe` 或 Linux 的 `claude-cage`。在工作台为账号卡片授权 Code 即可。
 2. 用「打开项目」激活工作台主机共享的文件夹，进入侧栏的「项目对话」。不支持客户端反向共享的目录。点顶部的项目名可查看完整路径。只选中侧栏里的项目不会切换目录。移除当前项目后，若页面无法切换，请用「打开项目」重新打开目标文件夹，再刷新页面。
 3. 核对账号卡片，点「新建对话」并发送。首次打开没有记录时可以直接提问。Enter 发送，Shift + Enter 换行。点「历史对话」里的记录即可续聊。若找不到原会话，请新建对话。
 4. 如果提示无法确认结果，请打开原项目，刷新并核对原账号卡片下的记录。页面不会自动重发。中断的记录也可能已执行部分操作。
