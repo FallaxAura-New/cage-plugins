@@ -196,7 +196,7 @@
       ],
       "kind": "guest",
       "engines": {
-        "cage": ">=0.2.10"
+        "cage": ">=0.3.0"
       },
       "contributes": {
         "desktopApps": [
@@ -240,8 +240,8 @@
       },
       "icon": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/plugins/antigravity-app/icon.png",
       "archive": "https://raw.githubusercontent.com/Lee-xeo/cage-plugins/main/dist/antigravity-app-0.1.4.tar.gz",
-      "sha256": "188754b81f0d77a4de5f1062b9ae6950d4ef696f6f4fb667f9c29affa5c482a8",
-      "bytes": 24242
+      "sha256": "81ffb7a081170200892085031dac0f6adc7c479a1890e8ed92280dd36f6d15c6",
+      "bytes": 24240
     },
     {
       "name": "blender",
