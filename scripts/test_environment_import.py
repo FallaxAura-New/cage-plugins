@@ -436,6 +436,102 @@ class ImportTest(unittest.TestCase):
                 (".claude.ai", "sessionKeyV3", "", b"SECRET", expiry, "", "/", 0)])
         preview("chrome", restore.read_login_files(chrome, "chrome"), (True, False))
 
+    def test_camoufox_profile_restores_native_logins_and_site_storage(self):
+        profile = self.root / "cookies.sqlite"
+        with closing(sqlite3.connect(profile)) as db, db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("CREATE TABLE moz_cookies(host, name, value, expiry, originAttributes, path)")
+            db.execute("INSERT INTO moz_cookies VALUES (?,?,?,?,?,?)",
+                       (".claude.ai", "sessionKey", "NATIVE", int(time.time()*1000)+3600000, "", "/"))
+        native_files = {
+            "cookies.sqlite": base64.b64encode(profile.read_bytes()).decode(),
+            "storage/default/https+++claude.ai/ls/data.sqlite": "YWJj",
+            "storage/default/https+++claude.ai/idb/data.sqlite": "ZGVm",
+            "sessionstore.jsonlz4": "dGFicw==",
+        }
+        def change(data):
+            data["portableBrowserCookies"][0].update(name="SID", topFrameSiteKey="")
+            data["vmDesktopExtras"] = {"browserProfiles": {"camoufox": {
+                **native_files, "prefs.js": "AA==", "key4.db": "AA==", "places.sqlite": "AA=="}}}
+        self.path.write_text(json.dumps(fixture(change, 10000)))
+        with patch.object(server.current, "agent", return_value={"portable_browser_state": 1}):
+            info = self.preview()
+        self.assertTrue(info["browser_state_present"])
+        self.assertEqual((info["web_session"], info["google_session"]), (True, False))
+        self.assertNotIn("NATIVE", json.dumps(info))
+        with patch.object(native, "start", side_effect=self.initialize):
+            record = self.app.call("create_profile", info)
+        helper = self.app.root / record["id"] / "plugins/browser-restore"
+        home = self.root / "isolated-home"
+        restore.restore(helper, home)
+        dest = next(home.rglob("cookies.sqlite")).parent
+        for name, encoded in native_files.items():
+            self.assertEqual((dest / name).read_bytes(), base64.b64decode(encoded))
+        self.assertTrue(list(home.rglob("browser-session.pending")))
+        for name in ("prefs.js", "key4.db", "places.sqlite"):
+            self.assertFalse((dest / name).exists())
+        with closing(sqlite3.connect(dest / "cookies.sqlite")) as db:
+            self.assertEqual(db.execute("SELECT value FROM moz_cookies").fetchall(), [("NATIVE",)])
+
+    def test_partial_camoufox_profile_does_not_displace_portable_cookies_or_explicit_snapshot(self):
+        payload = {"vmDesktopExtras": {"browserProfiles": {"camoufox": {"storage.sqlite": "AA=="}}}}
+        self.path.write_text(json.dumps(fixture(lambda data: data.update(payload), 10000)))
+        info = self.preview()
+        self.assertFalse(info["browser_state_present"])
+        self.assertEqual(info["cookie_count"], 1)
+        payload["vmDesktopExtras"]["browserProfiles"]["camoufox"]["cookies.sqlite"] = "AA=="
+        payload["browserState"] = {"engine": "chrome", "files": {"Default/Cookies": "AA=="}}
+        self.assertEqual(bundle.browser_state(payload)["engine"], "chrome")
+
+    def test_camoufox_keeps_logins_committed_only_in_the_wal(self):
+        path = self.root / "cookies.sqlite"
+        with closing(sqlite3.connect(path)) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("CREATE TABLE moz_cookies(value)")
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            db.execute("INSERT INTO moz_cookies VALUES ('latest')")
+            db.commit()
+            files = {p.name: base64.b64encode(p.read_bytes()).decode() for p in self.root.glob("cookies.sqlite*")}
+        state = bundle.browser_state({"vmDesktopExtras": {"browserProfiles": {"camoufox": files}}})
+        home = self.root / "wal"
+        home.mkdir()
+        restore.restore_browser(state, home, "a"*24)
+        with closing(sqlite3.connect(next(home.rglob("cookies.sqlite")))) as db:
+            self.assertEqual(db.execute("SELECT value FROM moz_cookies").fetchall(), [("latest",)])
+
+    @unittest.skipUnless(importlib.util.find_spec("cryptography"), "Requires the Debian guest's python3-cryptography")
+    def test_portable_desktop_retry_keeps_one_key_and_does_not_restore_after_logout(self):
+        item = dict(path=["oauth:tokenCache"], encoding="v11", plainBase64="U0VDUkVU")
+        auth = bundle.desktop_authorization({"portableDesktopState": {"safeStorageSecrets": [item]}})
+        home = self.root / "target"
+        home.mkdir()
+        account = "a"*24
+        base = restore.account_base(home, account)
+        pending = base / "authorization.json"
+        publish = restore.publish
+        def interrupt(path, content):
+            if path == pending:
+                raise OSError("interrupted after config write")
+            publish(path, content)
+        with patch.object(restore, "publish", side_effect=interrupt), self.assertRaises(OSError):
+            restore.restore_desktop(auth, home, account)
+        config = base / "data/config.json"
+        encrypted = config.read_bytes()
+        self.assertTrue(base64.b64decode(json.loads(encrypted)["oauth:tokenCache"]).startswith(b"v11"))
+        self.assertEqual(restore.restore_desktop(auth, home, account), "queued")
+        queued = pending.read_bytes()
+        self.assertNotIn(b"plainBase64", queued)
+        self.assertEqual(restore.restore_desktop(auth, home, account), "queued")
+        self.assertEqual(pending.read_bytes(), queued)
+        self.assertEqual(config.read_bytes(), encrypted)
+        (base / ".authorization-imported.json").write_text(json.dumps({"digest": json.loads(queued)["digest"]}))
+        pending.unlink()
+        config.write_text("{}")
+        self.assertEqual(restore.restore_desktop(auth, home, account), "restored")
+        self.assertEqual(config.read_text(), "{}")
+        self.assertFalse(pending.exists())
+        self.assertFalse((base / ".authorization-prepared.json").exists())
+
     def test_mixed_delivery(self):
         def change(data):
             cookies = data["portableBrowserCookies"]
@@ -519,6 +615,42 @@ class ImportTest(unittest.TestCase):
             if file.is_file():
                 for forbidden in (b"DANGER", b"SECRET", b"Europe/Paris", b"fr-FR"):
                     self.assertNotIn(forbidden, file.read_bytes())
+
+    def test_portable_desktop_grants_are_scoped_and_survive_repackaging(self):
+        identifier = "a37b53eb-7a3d-45ae-9b6f-7b1d56009a6f"
+        paths = [["oauth:tokenCache"], ["oauth:tokenCacheV2"], ["nonHardwareKey", identifier]]
+        records = [dict(path=path, prefix="", encoding="v11",
+                        plainBase64=base64.b64encode(("sample-" + path[0]).encode()).decode())
+                   for path in paths]
+        def change(data):
+            data["loginOmittedSides"] = ["claude-code"]
+            data["vmDesktopExtras"] = {"keyrings": {"login.keyring": "PRIVATE"}, "files": {
+                ".config/Claude/config.json": base64.b64encode(
+                    b'{"oauth:tokenCache":"OLD","proxy":"PRIVATE","oauth:staleSessionLatch":true}').decode(),
+                ".config/Claude/Cookies": "T0xE",
+                ".claude/.credentials.json": base64.b64encode(b'{"claudeAiOauth":{"accessToken":"PRIVATE"}}').decode()}}
+            data["portableDesktopState"] = {"safeStorageSecrets": records}
+        raw = json.dumps(fixture(change, 10000))
+        self.path.write_text(raw)
+        info = self.preview()
+        self.assertEqual(info["desktop_auth_status"], "available")
+        self.assertFalse(info["code_auth_present"])
+        self.assertNotIn("plainBase64", json.dumps(info))
+        initial = self.app.preview[1]["desktop_auth"]
+        original = bundle.unpack(raw, PASSWORD, for_export=True)["account"]
+        self.assertNotIn("PRIVATE", json.dumps(original))
+        restored = bundle.unpack(bundle.pack(dict(original, bundleVersion=1), PASSWORD), PASSWORD)
+        self.assertEqual(restored["desktop_auth"], initial)
+        self.assertNotIn("Cookies", initial["files"])
+        self.assertEqual(json.loads(base64.b64decode(initial["files"]["config.json"])),
+                         {"oauth:staleSessionLatch": True})
+        for invalid in (dict(records[0], path=["proxy"]), dict(records[2], path=["nonHardwareKey", "../bad"]),
+                        dict(records[0], encoding="unknown"), dict(records[0], plainBase64="!"), records[0]):
+            records.append(invalid)
+            settings = bundle.unpack(json.dumps(fixture(change, 10000)), PASSWORD)
+            self.assertEqual(settings["desktop_auth_status"], "unsupported")
+            self.assertEqual(len(settings["cookies"]), 1)
+            records.pop()
 
     def test_incomplete_desktop_authorization_does_not_block_browser_or_code(self):
         def change(data):

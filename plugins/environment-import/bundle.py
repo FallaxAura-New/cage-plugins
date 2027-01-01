@@ -8,7 +8,7 @@ import json
 import re
 import secrets
 import sqlite3
-from contextlib import closing
+from contextlib import closing, ExitStack
 import stat
 import time
 import zlib
@@ -135,7 +135,8 @@ def account_data(payload, settings):
     desktop = settings["desktop_auth"]
     if desktop:
         state = payload.get("portableDesktopState") or {}
-        result["portableDesktopState"] = {"cookies": state.get("cookies", []), "safeStorageSecrets": desktop["secrets"]}
+        result["portableDesktopState"] = {"cookies": state.get("cookies", []),
+                                          "safeStorageSecrets": desktop.get("grants", desktop["secrets"])}
         files.update({".config/Claude/" + k: v for k, v in desktop["files"].items()})
     if files:
         result["vmDesktopExtras"] = {"files": files}
@@ -175,10 +176,16 @@ def unpack(raw, password, *, for_export=False):
         if not isinstance(payload, dict) or type(payload.get("bundleVersion")) is not int or payload["bundleVersion"] not in (1, 2):
             raise ImportFailure("环境数据版本不受支持。")
         check_paths(payload)
+        omitted = payload.get("loginOmittedSides") or []
+        if not isinstance(omitted, list):
+            raise ImportFailure("登录数据清单格式无效。")
+        if "claude-desktop" in omitted:
+            payload.pop("portableDesktopState", None)
         node, line = package_line(payload)
         auth, oauth = authorizations(payload)
-        settings = dict(preferences(payload, oauth), node=node, line=line,
-                    needs_front=bool(node), browser_state=browser_state(payload), **browser_cookies(payload), **auth)
+        browser = {} if "browser" in omitted else payload
+        settings = dict(preferences(payload, oauth), node=node, line=line, needs_front=bool(node),
+                        browser_state=browser_state(browser), **browser_cookies(browser), **auth)
         if for_export:
             return {"settings": settings, "account": account_data(payload, settings)}
         return settings
@@ -340,7 +347,9 @@ def authorizations(payload):
     result, oauth = {}, {}
     for kind in ("code", "desktop"):
         try:
-            if kind == "code":
+            if "claude-" + kind in (payload.get("loginOmittedSides") or []):
+                auth = None
+            elif kind == "code":
                 oauth = code_metadata(payload)
                 auth = code_authorization(payload, oauth)
             else:
@@ -382,6 +391,26 @@ def code_authorization(payload, oauth):
     return code
 
 
+def portable_grants(records):
+    # These are exported config values, not Secret Service entries. The
+    # destination must seal them under its own application storage key.
+    grants = {}
+    for item in records:
+        path = item["path"]
+        if not isinstance(path, list) or item["encoding"] != "v11" or item.get("prefix", "") != "":
+            raise ValueError("Invalid portable Desktop grant")
+        token = path in (["oauth:tokenCache"], ["oauth:tokenCacheV2"])
+        device_key = (len(path) == 2 and path[0] == "nonHardwareKey"
+                      and re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", path[1]))
+        if not (token or device_key) or tuple(path) in grants:
+            raise ValueError("Unexpected portable Desktop path")
+        value = item["plainBase64"]
+        if not base64.b64decode(value, validate=True):
+            raise ValueError("Empty portable Desktop grant")
+        grants[tuple(path)] = dict(path=path, plainBase64=value, encoding="v11", prefix="")
+    return list(grants.values())
+
+
 def desktop_authorization(payload):
     files = dict((payload.get("vmDesktopExtras") or {}).get("files") or {})
     for item in payload.get("sandboxFiles") or []:
@@ -389,17 +418,23 @@ def desktop_authorization(payload):
         if path.startswith("claude-desktop/"):
             files.setdefault(".config/Claude/" + path.removeprefix("claude-desktop/"), item["base64"])
     source = payload.get("portableDesktopState") or {}
+    records = source.get("safeStorageSecrets") or []
+    portable = any(isinstance(item, dict) and "plainBase64" in item for item in records)
     desktop_files = {}
     for path, encoded in files.items():
         if not path.startswith(".config/Claude/"):
             continue
         relative = path.removeprefix(".config/Claude/")
+        # Portable grants use a fresh key. Leave behind databases encrypted
+        # with the old one, but preserve the application's sign-out markers.
+        if portable and relative != 'config.json' and not relative.startswith('wipe-owed-'):
+            continue
         if login_file(relative, 'desktop') or relative == 'Local State':
             if any(p in ('', '.', '..') or '\\' in p for p in relative.split('/')):
                 raise ImportFailure("Claude Desktop 授权路径无效。")
             content = base64.b64decode(encoded, validate=True)
             if relative in ('Local State', 'config.json'):
-                content = login_config(relative, content)
+                content = login_config(relative, content, portable=portable)
                 if not content:
                     continue
                 encoded = base64.b64encode(content).decode()
@@ -431,8 +466,15 @@ def desktop_authorization(payload):
                 raise ImportFailure("Claude Desktop Cookie 分区格式无效。")
             cookie['partitionKey'] = {'topLevelSite': top, 'hasCrossSiteAncestor': bool(row.get('hasCrossSiteAncestor'))}
         cookies.append(cookie)
+    if portable:
+        return dict(cookies=cookies, secrets=[], files=desktop_files, grants=portable_grants(records))
+    secrets = keyring_entries(records)
+    return {"cookies": cookies, "secrets": secrets, "files": desktop_files} if cookies or secrets or desktop_files else None
+
+
+def keyring_entries(records):
     secrets = []
-    for item in source.get("safeStorageSecrets") or []:
+    for item in records:
         if not isinstance(item, dict):
             raise ImportFailure("Claude Desktop 授权密钥格式无效。")
         attributes = item.get("attributes")
@@ -449,24 +491,30 @@ def desktop_authorization(payload):
         secrets.append({"label": str(item.get("label") or item.get("service") or "Application login"),
                         "attributes": attributes, "secretBase64": encoded,
                         "contentType": item.get("contentType") or "text/plain"})
-    return {"cookies": cookies, "secrets": secrets, "files": desktop_files} if cookies or secrets or desktop_files else None
+    return secrets
 
 
 def browser_state(payload):
     state = payload.get('browserState')
     if state is None:
-        return None
+        profiles = (payload.get("vmDesktopExtras") or {}).get("browserProfiles") or {}
+        files = profiles.get("camoufox") or {}
+        # A partial profile must not suppress the portable cookie fallback.
+        if not files.get("cookies.sqlite"):
+            return None
+        check_tree(files)
+        state = {"engine": "firefox", "files": {
+            name: data for name, data in files.items() if login_file(name, "firefox", files)}}
     validate_browser(state)
     if state['engine'] == 'chrome' and 'Local State' in state['files']:
         raw = base64.b64decode(state['files'].pop('Local State'), validate=True)
         local = login_config('Local State', raw)
         if local:
             state['files']['Local State'] = base64.b64encode(local).decode()
-    # Reuse the same Secret Service record validation as Desktop.
-    secrets = desktop_authorization({'portableDesktopState': {'safeStorageSecrets': state.get('secrets', [])}})
+    secrets = keyring_entries(state.get('secrets') or [])
     if not state['files'] and not secrets:
         return None
-    return dict(engine=state['engine'], files=state['files'], secrets=secrets['secrets'] if secrets else [])
+    return dict(engine=state['engine'], files=state['files'], secrets=secrets)
 
 
 def read_package(path):
@@ -590,19 +638,62 @@ def preview_sessions(settings):
     return {"google_session": "google" in sites, "web_session": "claude" in sites}
 
 
+def load_preview_copy(uri, raw):
+    # Python 3.9 on macOS exposes SQLite's deserialize API only in the
+    # linked library. Copy into the same named in-memory database using
+    # public SQLite APIs. No interpreter internals or plaintext disk files.
+    import _sqlite3
+    import ctypes as c
+    try:
+        lib = c.CDLL(_sqlite3.__file__)
+        lib.sqlite3_backup_init.restype = c.c_void_p
+        with ExitStack() as cleanup:
+            def connect(name):
+                handle = c.c_void_p()
+                flags = 0x02 | 0x04 | 0x40  # READWRITE | CREATE | URI
+                status = lib.sqlite3_open_v2(name, c.byref(handle), flags, None)
+                cleanup.callback(lib.sqlite3_close, handle)
+                if status:
+                    raise sqlite3.OperationalError()
+                return handle
+
+            source = connect(b":memory:")
+            target = connect(uri.encode())
+            size = c.c_int64(len(raw))
+            if lib.sqlite3_deserialize(source, b"main", raw, size, size, 4):  # READONLY
+                raise sqlite3.DatabaseError()
+            backup = c.c_void_p(lib.sqlite3_backup_init(target, b"main", source, b"main"))
+            if not backup:
+                raise sqlite3.DatabaseError()
+            cleanup.callback(lib.sqlite3_backup_finish, backup)
+            if lib.sqlite3_backup_step(backup, -1) != 101:  # SQLITE_DONE
+                raise sqlite3.DatabaseError()
+    except (AttributeError, OSError):
+        raise sqlite3.NotSupportedError() from None
+
+
 def snapshot_sessions(state):
     firefox = state["engine"] == "firefox"
     files = state["files"]
+    if firefox and files.get("cookies.sqlite-wal"):
+        # The in-memory preview cannot see committed changes in a sidecar.
+        raise sqlite3.NotSupportedError()
     paths = ("cookies.sqlite",) if firefox else ("Default/Network/Cookies", "Default/Cookies")
     encoded = next((files[p] for p in paths if p in files), None)
     if encoded is None:
         return set()
     # Only inspect a real cookie table in a private, read-only, in-memory copy.
-    # Older Python builds without deserialize cannot do this without a disk copy.
-    with closing(sqlite3.connect(":memory:")) as db:
-        if not hasattr(db, "deserialize"):
-            raise sqlite3.NotSupportedError()
-        db.deserialize(base64.b64decode(encoded, validate=True))
+    raw = base64.b64decode(encoded, validate=True)
+    # SQLite cannot deserialize WAL-mode images. Adjust only the preview copy.
+    if raw.startswith(b"SQLite format 3\0") and raw[18:20] == b"\x02\x02":
+        raw = raw[:18] + b"\x01\x01" + raw[20:]
+    native = hasattr(sqlite3.Connection, "deserialize")
+    uri = ":memory:" if native else "file:" + secrets.token_hex(16) + "?mode=memory&cache=shared"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        if native:
+            db.deserialize(raw)
+        else:
+            load_preview_copy(uri, raw)
         db.execute("PRAGMA trusted_schema=OFF")
         db.execute("PRAGMA query_only=ON")
         db.execute("PRAGMA temp_store=MEMORY")

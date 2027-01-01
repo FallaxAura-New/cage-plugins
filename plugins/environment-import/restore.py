@@ -18,7 +18,7 @@ DESKTOP_AUTH_KEYS = ('oauth:tokenCache', 'oauth:tokenCacheV2', 'oauth:staleSessi
                      'oauth:everydayRevokeOwed', 'oauth:everydayRevokeOwedUnreadable')
 
 
-def login_config(name, content):
+def login_config(name, content, *, portable=False):
     # Only the browser encryption metadata and Desktop grants belong to a
     # login transfer. Other configuration can contain proxy and command settings.
     data = json.loads(content)
@@ -26,15 +26,22 @@ def login_config(name, content):
         raise ValueError('Invalid application configuration')
     keys = ('os_crypt',) if name == 'Local State' else DESKTOP_AUTH_KEYS
     selected = {key: data[key] for key in keys if key in data}
+    if portable:
+        selected.pop('oauth:tokenCache', None)
+        selected.pop('oauth:tokenCacheV2', None)
     return encoded_json(selected) if selected else None
 
 
-def login_file(name, engine):
+def login_file(name, engine, files=None):
     """The portable data boundary, shared by export and import validation."""
     parts = name.split('/')
     if any(p in ('', '.', '..') or '\\' in p for p in parts):
         return False
     if engine == 'firefox':
+        # A packaged WAL can contain the latest committed logins. Live export
+        # instead uses SQLite backup and never copies transient sidecars.
+        if name.endswith('.sqlite-wal') and files is not None:
+            return name[:-4] in files and login_file(name[:-4], engine)
         site = parts[2] if len(parts) > 2 else ''
         return (name in ('cookies.sqlite', 'webappsstore.sqlite', 'storage.sqlite', 'sessionstore.jsonlz4')
                 or name.startswith('sessionstore-backups/') and name.endswith('.jsonlz4')
@@ -62,7 +69,7 @@ def validate_browser(state):
     if not isinstance(files, dict) or len(files) > 10000:
         raise ValueError('Invalid browser files')
     for name, encoded in files.items():
-        if not login_file(name, state['engine']):
+        if not login_file(name, state['engine'], files):
             raise ValueError('Invalid browser login file')
         base64.b64decode(encoded, validate=True)
     return state
@@ -341,14 +348,59 @@ def restore_code(auth, home, account):
     return 'restored'
 
 
+def seal_desktop_grants(auth):
+    # The Debian guest ships python3-cryptography. Match Electron's Linux
+    # v11 safeStorage format using a fresh password for this new account.
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    password = base64.b64encode(os.urandom(16))
+    key = hashlib.pbkdf2_hmac('sha1', password, b'saltysalt', 1, 16)
+    cipher = Cipher(algorithms.AES(key), modes.CBC(b' ' * 16))
+    files = dict(auth['files'])
+    config = json.loads(base64.b64decode(files['config.json'])) if 'config.json' in files else {}
+    for grant in auth['grants']:
+        path = grant['path']
+        plain = base64.b64decode(grant['plainBase64'], validate=True)
+        padder = padding.PKCS7(128).padder()
+        encryptor = cipher.encryptor()
+        encrypted = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
+        target = config if len(path) == 1 else config.setdefault(path[0], {})
+        target[path[-1]] = base64.b64encode(b'v11' + encrypted).decode()
+    files['config.json'] = base64.b64encode(encoded_json(config)).decode()
+    item = {'label': 'Chromium Safe Storage', 'contentType': 'text/plain',
+            'attributes': {'application': 'Claude', 'xdg:schema': 'chrome_libsecret_os_crypt_password_v2'},
+            'secretBase64': base64.b64encode(password).decode()}
+    return dict(files=files, cookies=auth['cookies'], secrets=[item])
+
+
 def restore_desktop(auth, home, account):
     if not auth:
         return 'missing'
     base = private_directory(home, '.local', 'share', 'desktop-profiles', account)
     digest = hashlib.sha256(encoded_json(auth)).hexdigest()
     marker = base / '.authorization-imported.json'
+    pending = base / 'authorization.json'
+    staged = base / '.authorization-prepared.json'
     if marker.exists() and json.loads(marker.read_bytes()).get('digest') == digest:
+        staged.unlink(missing_ok=True)
         return 'restored'
+    if auth.get('grants'):
+        # Resume with the same key if interrupted between writing the encrypted
+        # config and publishing the request for the account's Secret Service.
+        for path in (pending, staged):
+            if path.is_symlink():
+                raise ValueError('Invalid authorization path')
+            if path.exists():
+                auth = json.loads(path.read_bytes())
+                if auth.get('digest') != digest:
+                    raise RuntimeError('Existing authorization was preserved')
+                if path == pending:
+                    staged.unlink(missing_ok=True)
+                    return 'queued'
+                break
+        else:
+            auth = dict(seal_desktop_grants(auth), digest=digest)
+            publish(staged, encoded_json(auth))
     data = private_directory(base, 'data')
     for name, content in auth.get('files', {}).items():
         parts = name.split('/')
@@ -356,7 +408,8 @@ def restore_desktop(auth, home, account):
             raise ValueError('Invalid application data path')
         parent = private_directory(data, *parts[:-1])
         publish(parent / parts[-1], base64.b64decode(content, validate=True))
-    publish(base / 'authorization.json', encoded_json(dict(auth, digest=digest)))
+    publish(pending, encoded_json(dict(auth, digest=digest)))
+    staged.unlink(missing_ok=True)
     return 'queued'
 
 
@@ -373,7 +426,7 @@ def restore_account(config, home):
     for name, operation in [('code', restore_code), ('desktop', restore_desktop)]:
         try:
             result[name] = operation(config.get(name + '_auth'), home, config.get('code_account', account) if name == 'code' else account)
-        except (OSError, ValueError, RuntimeError, KeyError, TypeError):
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError, ImportError):
             result[name] = 'failed'
     return result
 
